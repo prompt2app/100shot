@@ -49,6 +49,13 @@ final class IconButton: NSButton {
         layer?.cornerRadius = 6
         updateLook()
     }
+    /// 自己画的图标（模板图，跟着 tint 变色）
+    convenience init(image img: NSImage, tip: String, size: CGFloat = 32, target: AnyObject?, action: Selector) {
+        self.init(symbol: "", tip: tip, size: size, target: target, action: action)
+        title = ""
+        image = img
+        imagePosition = .imageOnly
+    }
     required init?(coder: NSCoder) { fatalError() }
 
     private func updateLook() {
@@ -176,4 +183,79 @@ func layoutRow(_ views: [NSView], in panel: NSView, height: CGFloat, padding: CG
     let w = x - spacing + padding
     panel.setFrameSize(NSSize(width: w, height: height))
     return w
+}
+
+
+/// 工具栏里 SF Symbols 没有合适的几个图标，自己画（细线条，和系统图标同一风格）
+enum ToolIcons {
+    private static func make(_ draw: @escaping (CGFloat) -> Void) -> NSImage {
+        let s: CGFloat = 20
+        let img = NSImage(size: NSSize(width: s, height: s), flipped: true) { _ in
+            NSColor.black.set()
+            draw(s)
+            return true
+        }
+        img.isTemplate = true
+        return img
+    }
+    private static func corners(_ r: NSRect, len: CGFloat) {
+        let p = NSBezierPath()
+        p.lineWidth = 1.5
+        p.lineCapStyle = .round
+        p.lineJoinStyle = .round
+        for (cx, cy, dx, dy) in [(r.minX, r.minY, 1.0, 1.0), (r.maxX, r.minY, -1.0, 1.0), (r.minX, r.maxY, 1.0, -1.0), (r.maxX, r.maxY, -1.0, -1.0)] {
+            p.move(to: NSPoint(x: cx + dx * len, y: cy))
+            p.line(to: NSPoint(x: cx, y: cy))
+            p.line(to: NSPoint(x: cx, y: cy + dy * len))
+        }
+        p.stroke()
+    }
+    private static func text(_ t: String, _ size: CGFloat, weight: NSFont.Weight, center: NSPoint) {
+        let a: [NSAttributedString.Key: Any] = [.font: NSFont.systemFont(ofSize: size, weight: weight), .foregroundColor: NSColor.black]
+        let str = NSAttributedString(string: t, attributes: a)
+        let b = str.size()
+        str.draw(at: NSPoint(x: center.x - b.width / 2, y: center.y - b.height / 2))
+    }
+
+    private static func roundRect(_ r: NSRect, _ rad: CGFloat) {
+        let p = NSBezierPath(roundedRect: r, xRadius: rad, yRadius: rad)
+        p.lineWidth = 1.5
+        p.stroke()
+    }
+    private static func polyline(_ pts: [NSPoint], width: CGFloat = 1.5) {
+        let p = NSBezierPath()
+        p.lineWidth = width
+        p.lineCapStyle = .round
+        p.lineJoinStyle = .round
+        p.move(to: pts[0])
+        pts.dropFirst().forEach { p.line(to: $0) }
+        p.stroke()
+    }
+
+    /// 识别文字：圆角框里一个「文」
+    static let ocr = make { s in
+        roundRect(NSRect(x: 3, y: 3, width: s - 6, height: s - 6), 3.5)
+        text("文", 10, weight: .regular, center: NSPoint(x: s / 2, y: s / 2))
+    }
+
+    /// 长截图：上下两张拼起来的页面，下面一张带向下箭头
+    static let longShot = make { _ in
+        roundRect(NSRect(x: 5, y: 3, width: 10, height: 6.2), 1.8)
+        roundRect(NSRect(x: 5, y: 10.8, width: 10, height: 6.2), 1.8)
+        polyline([NSPoint(x: 10, y: 12.3), NSPoint(x: 10, y: 15.4)], width: 1.3)
+        polyline([NSPoint(x: 8.4, y: 13.9), NSPoint(x: 10, y: 15.5), NSPoint(x: 11.6, y: 13.9)], width: 1.3)
+    }
+
+    /// AI 美化：AI 两个字母 + 右上角小星星
+    static let ai = make { s in
+        text("AI", 14, weight: .semibold, center: NSPoint(x: 8.5, y: 11))
+        let c = NSPoint(x: 16.5, y: 4), r: CGFloat = 3.2, k: CGFloat = 0.9
+        let st = NSBezierPath()
+        st.move(to: NSPoint(x: c.x, y: c.y - r))
+        st.curve(to: NSPoint(x: c.x + r, y: c.y), controlPoint1: NSPoint(x: c.x + k * 0.3, y: c.y - k * 0.3), controlPoint2: NSPoint(x: c.x + k * 0.3, y: c.y - k * 0.3))
+        st.curve(to: NSPoint(x: c.x, y: c.y + r), controlPoint1: NSPoint(x: c.x + k * 0.3, y: c.y + k * 0.3), controlPoint2: NSPoint(x: c.x + k * 0.3, y: c.y + k * 0.3))
+        st.curve(to: NSPoint(x: c.x - r, y: c.y), controlPoint1: NSPoint(x: c.x - k * 0.3, y: c.y + k * 0.3), controlPoint2: NSPoint(x: c.x - k * 0.3, y: c.y + k * 0.3))
+        st.curve(to: NSPoint(x: c.x, y: c.y - r), controlPoint1: NSPoint(x: c.x - k * 0.3, y: c.y - k * 0.3), controlPoint2: NSPoint(x: c.x - k * 0.3, y: c.y - k * 0.3))
+        st.fill()
+    }
 }

@@ -353,7 +353,7 @@ final class OverlayView: NSView, NSTextFieldDelegate {
             (.arrow, "arrow.up.right", "箭头"),
             (.line, "line.diagonal", "直线"),
             (.diamond, "diamond", "菱形"),
-            (.pen, "pencil.tip", "画笔"),
+            (.pen, "pencil.and.scribble", "画笔"),
             (.text, "textformat", "文字"),
             (.mosaic, "checkerboard.rectangle", "马赛克"),
             (.number, "1.circle", "序号"),
@@ -368,12 +368,12 @@ final class OverlayView: NSView, NSTextFieldDelegate {
         }
         views.append(separator())
         let pin = IconButton(symbol: "pin", tip: "贴到屏幕", target: self, action: #selector(pinAction))
-        let ocr = IconButton(symbol: "text.viewfinder", tip: "识别文字", target: self, action: #selector(ocrAction))
-        let long = IconButton(symbol: "arrow.up.and.down.text.horizontal", tip: "长截图（滚动截图）", target: self, action: #selector(longAction))
-        let ai = IconButton(symbol: "sparkles", tip: "AI 美化：说出需求，AI 帮你美化", target: self, action: #selector(aiAction))
+        let ocr = IconButton(image: ToolIcons.ocr, tip: "识别文字（OCR）", target: self, action: #selector(ocrAction))
+        let long = IconButton(image: ToolIcons.longShot, tip: "长截图（滚动截图）", target: self, action: #selector(longAction))
+        let ai = IconButton(image: ToolIcons.ai, tip: "AI 美化：说出需求，AI 帮你美化", target: self, action: #selector(aiAction))
         aiButton = ai
         ai.tint = NSColor(srgbRed: 1, green: 0.8, blue: 0.3, alpha: 1)
-        let shellBtn = IconButton(symbol: "macwindow", tip: "带壳截图（Mac 窗口 / 浏览器 / 手机外壳）", target: self, action: #selector(shellAction))
+        let shellBtn = IconButton(symbol: "macbook.and.iphone", tip: "带壳截图（Mac 窗口 / 浏览器 / 手机外壳）", target: self, action: #selector(shellAction))
         views += [pin, ocr, long, shellBtn, ai, separator()]
         undoButton = IconButton(symbol: "arrow.uturn.backward", tip: "撤销 ⌘Z", target: self, action: #selector(undo))
         redoButton = IconButton(symbol: "arrow.uturn.forward", tip: "重做 ⇧⌘Z", target: self, action: #selector(redo))
@@ -497,6 +497,19 @@ final class OverlayView: NSView, NSTextFieldDelegate {
                 b.sizeToFit()
                 views += [b, separator()]
             }
+            if tool == .number {
+                let seg = NSSegmentedControl(labels: NumberStyle.allCases.map(\.name), trackingMode: .selectOne, target: self, action: #selector(numberStyleChanged(_:)))
+                seg.controlSize = .small
+                seg.selectedSegment = Prefs.numberStyle
+                seg.appearance = NSAppearance(named: .darkAqua)
+                seg.sizeToFit()
+                let b = NSButton(checkboxWithTitle: "带文字", target: self, action: #selector(numberTextChanged(_:)))
+                b.state = Prefs.numberText ? .on : .off
+                b.attributedTitle = NSAttributedString(string: "带文字", attributes: [.foregroundColor: NSColor(white: 0.92, alpha: 1), .font: NSFont.systemFont(ofSize: 12)])
+                b.toolTip = "放下序号后直接在旁边打字说明"
+                b.sizeToFit()
+                views += [seg, b, separator()]
+            }
             let dots: [CGFloat] = [4, 7, 11]
             for (i, d) in dots.enumerated() {
                 let b = SizeDot(dot: d, target: self, action: #selector(sizeClicked(_:)))
@@ -604,6 +617,16 @@ final class OverlayView: NSView, NSTextFieldDelegate {
         if let a = editAnno { a.color = Palette.colors[colorIndex]; updateLive() }
         rebuildOptionsBar()
         refocusEditor()
+    }
+
+    @objc private func numberStyleChanged(_ s: NSSegmentedControl) {
+        Prefs.numberStyle = s.selectedSegment
+        window?.makeFirstResponder(self)
+    }
+
+    @objc private func numberTextChanged(_ b: NSButton) {
+        Prefs.numberText = b.state == .on
+        window?.makeFirstResponder(self)
     }
 
     @objc private func arrowHeadChanged(_ s: NSSegmentedControl) {
@@ -1564,7 +1587,7 @@ final class OverlayView: NSView, NSTextFieldDelegate {
         }
         // 点到已有的文字/序号：拖动它；双击文字：编辑
         if let hit = annotations.last(where: { ($0.tool == .text || $0.tool == .number) && $0.hitBox.contains(p) }) {
-            if hit.tool == .text && event.clickCount == 2 && tool == .text {
+            if hit.tool == .text && event.clickCount == 2 && (tool == .text || tool == .number) {
                 commitText()
                 startEditing(hit)
                 return
@@ -1578,7 +1601,8 @@ final class OverlayView: NSView, NSTextFieldDelegate {
         }
         if editAnno != nil {
             commitText()
-            return
+            // 序号模式下点别处就直接放下一个序号，不用多点一次
+            if tool != .number { return }
         }
         let a = Annotation(tool: tool, color: Palette.colors[colorIndex], width: currentWidth())
         switch tool {
@@ -1594,10 +1618,12 @@ final class OverlayView: NSView, NSTextFieldDelegate {
             return
         case .number:
             a.number = annotations.filter { $0.tool == .number }.count + 1
+            a.numberStyle = NumberStyle(rawValue: Prefs.numberStyle) ?? .solid
             a.points = [p]
             annotations.append(a)
             refresh()
             updateUndoButtons()
+            if Prefs.numberText { startNumberLabel(for: a) }
             return
         default:
             a.points = [p, p]
@@ -1610,6 +1636,20 @@ final class OverlayView: NSView, NSTextFieldDelegate {
         annotations.append(a)
         phase = .drawing(a)
         showLive(a)
+    }
+
+    /// 序号旁边的说明文字：和序号同色、白色描边、不带底色，不写字就自动去掉
+    private func startNumberLabel(for n: Annotation) {
+        let t = Annotation(tool: .text, color: n.color, width: 2)
+        t.style = .whiteStroke
+        t.fontIndex = Fonts.all.firstIndex { $0.name == "苹方 粗体" } ?? 0
+        t.fontSize = (n.width * 1.35).rounded()
+        let h = TextRender.box("字", font: t.font, style: t.style, topLeft: .zero).height
+        let gap: CGFloat = n.numberStyle == .glow ? n.width * 0.6 + 6 : 6
+        let cy = n.numberStyle == .pin ? n.start.y + n.width * 0.9 : n.start.y
+        t.points = [NSPoint(x: n.start.x + n.width + gap, y: cy + h / 2)]
+        annotations.append(t)
+        startEditing(t)
     }
 
     private func startEditing(_ a: Annotation) {

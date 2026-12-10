@@ -1,15 +1,18 @@
 #!/bin/zsh
-# 编译百截。用法：./build.sh          只编译到 build/
+# 编译 100shot（百截）。用法：./build.sh          只编译到 build/
 #               ./build.sh install  编译并安装到 /Applications 后启动
 set -e
 cd "$(dirname "$0")"
 
-APP="build/百截.app"
+APP="build/100shot.app"
 rm -rf build
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources/Fonts"
 
-swiftc -O -swift-version 5 -target arm64-apple-macos14.0 Sources/*.swift -o build/100shot-arm64
-swiftc -O -swift-version 5 -target x86_64-apple-macos14.0 Sources/*.swift -o build/100shot-x86_64
+# DEBUG_HOOKS=1 ./build.sh install：本地测试用，带上「别的程序发通知触发长截图」的测试开关，正式发布不要带
+FLAGS=()
+[[ -n "$DEBUG_HOOKS" ]] && FLAGS=(-D DEBUG_HOOKS)
+swiftc -O -swift-version 5 $FLAGS -target arm64-apple-macos14.0 Sources/*.swift -o build/100shot-arm64
+swiftc -O -swift-version 5 $FLAGS -target x86_64-apple-macos14.0 Sources/*.swift -o build/100shot-x86_64
 lipo -create build/100shot-arm64 build/100shot-x86_64 -output "$APP/Contents/MacOS/100shot"
 rm build/100shot-arm64 build/100shot-x86_64
 
@@ -28,8 +31,8 @@ echo "已编译：$APP"
 
 if [[ "$1" == "install" ]]; then
   pkill -x 100shot 2>/dev/null || true
-  rm -rf "/Applications/百截.app"
+  rm -rf "/Applications/百截.app" "/Applications/100shot.app"
   cp -R "$APP" /Applications/
-  open "/Applications/百截.app"
-  echo "已安装并启动：/Applications/百截.app"
+  open "/Applications/100shot.app"
+  echo "已安装并启动：/Applications/100shot.app"
 fi

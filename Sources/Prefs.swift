@@ -105,6 +105,16 @@ enum Prefs {
         set { d.set(newValue, forKey: "opacity") }
     }
 
+    static var numberStyle: Int {
+        get { d.integer(forKey: "numberStyle") }
+        set { d.set(newValue, forKey: "numberStyle") }
+    }
+    /// 放下序号后直接在旁边打字
+    static var numberText: Bool {
+        get { d.object(forKey: "numberText") as? Bool ?? true }
+        set { d.set(newValue, forKey: "numberText") }
+    }
+
     static var magnifier: Bool {
         get { d.object(forKey: "magnifier") as? Bool ?? true }
         set { d.set(newValue, forKey: "magnifier") }

@@ -299,6 +299,7 @@ final class Annotation {
     var fontSize: CGFloat = 26
     var style: TextStyle = .bold
     var number = 0
+    var numberStyle: NumberStyle = .solid
     /// 手绘风格（类似 Excalidraw），seed 固定每条线的抖动，重画时形状不会跳
     var sketch = false
     let seed = UInt64.random(in: 1...UInt64.max)
@@ -321,7 +322,10 @@ final class Annotation {
     var hitBox: CGRect {
         switch tool {
         case .text: return TextRender.box(text, font: font, style: style, topLeft: start)
-        case .number: return CGRect(x: start.x - width, y: start.y - width, width: width * 2, height: width * 2)
+        case .number:
+            let m = width * (numberStyle == .glow ? 1.5 : 1)
+            let up = numberStyle == .pin ? width * 1.9 : m
+            return CGRect(x: start.x - m, y: start.y - m, width: m * 2, height: m + up)
         default:
             let xs = points.map(\.x), ys = points.map(\.y)
             guard let x0 = xs.min(), let x1 = xs.max(), let y0 = ys.min(), let y1 = ys.max() else { return .zero }
@@ -334,6 +338,8 @@ final class Annotation {
     }
 
     func draw(in ctx: CGContext, mosaic: CGImage?, mosaicRect: CGRect) {
+        pendingCtx = ctx
+        defer { pendingCtx = nil }
         ctx.saveGState()
         defer { ctx.restoreGState() }
         let c = color.cgColor
@@ -396,21 +402,79 @@ final class Annotation {
         case .text:
             TextRender.draw(text, font: font, color: color, style: style, topLeft: start, in: ctx)
         case .number:
-            let r = width
-            let circle = CGRect(x: start.x - r, y: start.y - r, width: r * 2, height: r * 2)
+            drawNumber(ctx)
+        }
+    }
+
+    /// 序号：圆润的粗数字，5 种样式
+    private func drawNumber(_ ctx: CGContext) {
+        let r = width, c = start
+        let circle = CGRect(x: c.x - r, y: c.y - r, width: r * 2, height: r * 2)
+        let light = Palette.isLight(color)
+        var numColor: CGColor = light ? NSColor(white: 0.1, alpha: 1).cgColor : NSColor.white.cgColor
+        switch numberStyle {
+        case .solid:
             ctx.setShadow(offset: CGSize(width: 0, height: -1), blur: 3, color: NSColor(white: 0, alpha: 0.35).cgColor)
             ctx.fillEllipse(in: circle)
             ctx.setShadow(offset: .zero, blur: 0, color: nil)
             ctx.setStrokeColor(NSColor.white.cgColor)
             ctx.setLineWidth(max(1.5, r * 0.12))
             ctx.strokeEllipse(in: circle.insetBy(dx: 1, dy: 1))
-            let f = NSFont.systemFont(ofSize: r * 1.15, weight: .bold)
-            let lay = TextRender.layout("\(number)", font: f)
-            ctx.translateBy(x: start.x - lay.size.width / 2, y: start.y - lay.size.height / 2 + r * 0.03)
-            ctx.addPath(lay.path)
-            ctx.setFillColor(Palette.isLight(color) ? NSColor.black.cgColor : NSColor.white.cgColor)
+        case .outline:
+            ctx.setShadow(offset: CGSize(width: 0, height: -1), blur: 3, color: NSColor(white: 0, alpha: 0.3).cgColor)
+            ctx.setFillColor(NSColor.white.cgColor)
+            ctx.fillEllipse(in: circle)
+            ctx.setShadow(offset: .zero, blur: 0, color: nil)
+            ctx.setStrokeColor(color.cgColor)
+            ctx.setLineWidth(max(2, r * 0.18))
+            ctx.strokeEllipse(in: circle.insetBy(dx: r * 0.09, dy: r * 0.09))
+            numColor = light ? NSColor(white: 0.1, alpha: 1).cgColor : color.cgColor
+        case .square:
+            let sq = circle.insetBy(dx: r * 0.06, dy: r * 0.06)
+            ctx.setShadow(offset: CGSize(width: 0, height: -1), blur: 3, color: NSColor(white: 0, alpha: 0.3).cgColor)
+            ctx.addPath(CGPath(roundedRect: sq, cornerWidth: r * 0.4, cornerHeight: r * 0.4, transform: nil))
             ctx.fillPath()
+            ctx.setShadow(offset: .zero, blur: 0, color: nil)
+        case .pin:
+            // 定位针：圆头 + 往下的尖，尖端指在点击位置下方
+            let head = CGPoint(x: c.x, y: c.y + r * 0.9)
+            let p = CGMutablePath()
+            p.addArc(center: head, radius: r, startAngle: -.pi / 2 - 0.75, endAngle: -.pi / 2 + 0.75, clockwise: true)
+            p.addQuadCurve(to: CGPoint(x: c.x, y: c.y - r * 0.9), control: CGPoint(x: c.x + r * 0.35, y: c.y - r * 0.2))
+            p.addQuadCurve(to: CGPoint(x: head.x + cos(-.pi / 2 - 0.75) * r, y: head.y + sin(-.pi / 2 - 0.75) * r), control: CGPoint(x: c.x - r * 0.35, y: c.y - r * 0.2))
+            p.closeSubpath()
+            ctx.setShadow(offset: CGSize(width: 0, height: -1.5), blur: 4, color: NSColor(white: 0, alpha: 0.35).cgColor)
+            ctx.addPath(p)
+            ctx.fillPath()
+            ctx.setShadow(offset: .zero, blur: 0, color: nil)
+            drawDigits(numColor, center: head, r: r * 0.92)
+            return
+        case .glow:
+            ctx.setFillColor(color.withAlphaComponent(0.28).cgColor)
+            ctx.fillEllipse(in: circle.insetBy(dx: -r * 0.45, dy: -r * 0.45))
+            ctx.setFillColor(color.cgColor)
+            ctx.fillEllipse(in: circle)
         }
+        drawDigits(numColor, center: c, r: r)
+    }
+
+    private func drawDigits(_ col: CGColor, center: CGPoint, r: CGFloat) {
+        let s = "\(number)"
+        var f = NSFont.systemFont(ofSize: r * (s.count > 1 ? 1.0 : 1.2), weight: .heavy)
+        if let d = f.fontDescriptor.withDesign(.rounded), let rf = NSFont(descriptor: d, size: f.pointSize) { f = rf }
+        let lay = TextRender.layout(s, font: f)
+        ctx_fill(lay.path, at: CGPoint(x: center.x - lay.size.width / 2, y: center.y - lay.size.height / 2 + r * 0.03), col)
+    }
+
+    private var pendingCtx: CGContext?
+    private func ctx_fill(_ path: CGPath, at o: CGPoint, _ col: CGColor) {
+        guard let ctx = pendingCtx else { return }
+        ctx.saveGState()
+        ctx.translateBy(x: o.x, y: o.y)
+        ctx.addPath(path)
+        ctx.setFillColor(col)
+        ctx.fillPath()
+        ctx.restoreGState()
     }
 
     var bounds: CGRect { CGRect(x: min(start.x, end.x), y: min(start.y, end.y), width: abs(end.x - start.x), height: abs(end.y - start.y)) }
@@ -502,6 +566,11 @@ final class Annotation {
 
 
 // MARK: - 箭头样式（参考 Excalidraw）
+
+enum NumberStyle: Int, CaseIterable {
+    case solid = 0, outline, square, pin, glow
+    var name: String { ["实心", "描边", "方块", "定位针", "光晕"][rawValue] }
+}
 
 enum ArrowHead: Int, CaseIterable {
     case solid = 0, open, triangle, dot, double, none

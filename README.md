@@ -1,6 +1,6 @@
-<p align="center"><img src="icon/icon_1024.png" width="128" alt="百截"></p>
+<p align="center"><img src="icon/icon_1024.png" width="128" alt="100shot"></p>
 
-<h1 align="center">百截 100shot</h1>
+<h1 align="center">100shot 百截</h1>
 
 <p align="center">免费开源的 Mac 截图工具：长截图、自媒体风格文字、手绘标注、带壳截图、AI 一句话美化</p>
 
@@ -10,7 +10,9 @@
 
 ---
 
-截图软件好用的功能大多要收费，自带的长截图又常常拼不上，文字标注也不好看。百截把这些都做成免费的，代码全部开源。
+截图软件好用的功能大多要收费，自带的长截图又常常拼不上，文字标注也不好看。100shot 把这些都做成免费的，代码全部开源。
+
+![100shot](docs/screenshots/cover.jpg)
 
 > ✨ 本项目通过 **[Prompt2App](https://prompt2app.cn)** 在线生成：一句话描述想要的软件，AI 自动写出完整工程并打包。想要类似的软件？[一句话生成一个 →](https://prompt2app.cn/create)
 > <br/>
@@ -18,28 +20,52 @@
 
 ## 下载
 
-到官网下载：**[prompt2app.cn/apps/100shot](https://prompt2app.cn/apps/100shot/)**（[直接下载 100shot-0.1.0.zip](https://prompt2app.cn/downloads/100shot-0.1.0.zip)），解压后把「百截」拖进「应用程序」。也可以在 [GitHub Releases](https://github.com/prompt2app/100shot/releases) 下载。
+到官网下载：**[prompt2app.cn/apps/100shot](https://prompt2app.cn/apps/100shot/)**（[直接下载 100shot-0.1.1.zip](https://prompt2app.cn/downloads/100shot-0.1.1.zip)），解压后把「100shot」拖进「应用程序」。也可以在 [GitHub Releases](https://github.com/prompt2app/100shot/releases) 下载。
 
 - 支持 macOS 14 及以上，Apple 芯片和 Intel 都能用
 - 第一次截图时按提示打开「屏幕录制」权限（系统设置 → 隐私与安全性 → 屏幕与系统录音）
 
-## 截图
+## 看看效果
 
-**手绘风格标注**：方框、菱形、椭圆、箭头、画笔都能画成手绘风，可以填充底色
+### 长截图
+**长一点，再长一点。** 框住要截的地方，点「自动滚动」或自己往下翻，边滚边拼，整页一张图，接缝看不出来。竖着横着都能截。
 
-![手绘风格标注](docs/screenshots/sketch.png)
+![长截图](docs/screenshots/long.jpg)
 
-**屏幕画板 / 黑板**：按 ⌥B 定住屏幕直接写画，或打开空白黑板、白板
+### 序号标注
+**一步一步，标得清清楚楚。** 点一下放一个序号，后面直接打字写说明，写教程、提需求最顺手。
 
-![黑板随手画](docs/screenshots/blackboard.png)
+![序号标注](docs/screenshots/steps.jpg)
 
-**文字主题**：一键套用字体、样式、颜色和字号，做自媒体配图不用再调半天
+### 打码
+**该藏的，一抹就藏好。** 手机号、金额、账号这些敏感信息，拖一下就打上马赛克。
+
+![打码](docs/screenshots/mosaic.jpg)
+
+### 手绘风格标注
+**像在纸上随手圈出来的。** 方框、椭圆、箭头、画笔都能切成手绘风，再配上荧光笔、填充色，重点一眼就看到。
+
+![手绘风格标注](docs/screenshots/sketch-web.jpg)
+
+### 文字主题
+**做配图，不用再调半天字。** 爆款标题、小红书、抖音字幕、科技蓝标签、国风书法、手写笔记……点一下就套好字体、颜色和样式。
 
 ![文字主题](docs/screenshots/text-themes.png)
 
-**带壳截图**：iPhone、iPad、MacBook、Mac 窗口、浏览器外壳，背景默认透明，也可以选渐变色
+### 截图识别文字
+**看得到的字，都能复制。** 按 ⌥O 框一下，文字自动复制到剪贴板，中英日韩都认，全程在本机离线识别。
 
-<p><img src="docs/screenshots/shell-iphone.png" width="32%" alt="iPhone 外壳"> <img src="docs/screenshots/shell-mac.png" width="64%" alt="Mac 窗口外壳"></p>
+![截图识别文字](docs/screenshots/ocr.jpg)
+
+### 带壳截图
+**一键穿上设备外壳。** MacBook、iPhone、iPad、Mac 窗口、浏览器，手机自动按真实比例放，背景默认透明。
+
+![带壳截图](docs/screenshots/shells.jpg)
+
+### 屏幕画板
+**讲解录屏，边说边画。** 按 ⌥B 定住屏幕直接在上面写画，或者打开一块空白黑板、白板。
+
+![屏幕画板](docs/screenshots/blackboard.png)
 
 ## 功能
 
@@ -63,7 +89,7 @@
 
 **美化和导出**
 - 带壳截图：Mac 窗口、浏览器、MacBook、iPhone、iPad 外壳，背景默认透明
-- AI 美化：截图后说一句需求（可以语音输入），交给 Gemini 图片模型直接改好。API Key 在「AI 美化」窗口底部自己填
+- AI 美化：截图后说一句需求（可以语音输入），交给 Gemini 图片模型直接改好。API Key 在「设置 → AI 美化」里自己填（AI 美化窗口底部也能填）
 - 导出 PNG / JPG / HEIC / TIFF，截图时双击 ⌥ 保存并用指定软件打开
 
 ## 快捷键
@@ -89,7 +115,7 @@
 ```bash
 git clone https://github.com/prompt2app/100shot.git
 cd 100shot
-./build.sh            # 编译到 build/百截.app
+./build.sh            # 编译到 build/100shot.app
 ./build.sh install    # 编译并安装到「应用程序」后启动
 ```
 
@@ -103,4 +129,4 @@ swiftc -O -swift-version 5 Sources/Stitcher.swift tests/main.swift -o /tmp/stitc
 
 代码使用 [MIT](LICENSE) 协议。内置字体（站酷快乐体、站酷庆科黄油体、马善政毛笔楷书、思源黑体、得意黑）均为 SIL Open Font License，见 [Fonts/OFL.txt](Fonts/OFL.txt)。
 
-百截是 [Prompt2App](https://github.com/prompt2app) 出品的开源软件之一。
+100shot 是 [Prompt2App](https://github.com/prompt2app) 出品的开源软件之一。

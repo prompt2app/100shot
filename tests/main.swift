@@ -84,5 +84,58 @@ do {
     check("完全不重叠返回 noMatch", r == .noMatch, "\(r)")
 }
 
+// 拖选高亮：滚动的同时，屏幕上一段文字的底色变了（终端、网页里一边选中一边滚）
+func textRow(_ y: Int, bg: (UInt8, UInt8, UInt8), hl: Range<Int>?) -> [UInt8] {
+    var out = [UInt8](repeating: 255, count: W * 4)
+    var s = UInt64((y + 7) &* 2_654_435_761 & 0xffff_ffff) | 1
+    let blank = y % 9 >= 7
+    for x in 0..<W {
+        s ^= s << 13; s ^= s >> 7; s ^= s << 17
+        var c = bg
+        if let r = hl, r.contains(x) { c = (170, 200, 250) }
+        if !blank && (s & 7) < 2 { c = (30, 30, 30) }   // 文字笔画
+        out[x * 4] = c.0; out[x * 4 + 1] = c.1; out[x * 4 + 2] = c.2
+    }
+    return out
+}
+func textViewport(scroll: Int, height: Int, hlRows: Range<Int>, hlCols: Range<Int>) -> [[UInt8]] {
+    (0..<height).map { i in textRow(scroll + i, bg: (245, 245, 245), hl: hlRows.contains(i) ? hlCols : nil) }
+}
+for (label, cols) in [("整行高亮", 0..<W), ("部分高亮", 10..<90)] {
+    let st = Stitcher(colorSpace: space)
+    let h = 300
+    let frames = [(0, 40..<80), (60, 10..<120), (130, 0..<200), (200, 150..<160)]
+    var res: [Stitcher.Result] = []
+    for (sc, hl) in frames { res.append(st.add(image(rows: textViewport(scroll: sc, height: h, hlRows: hl, hlCols: cols)))) }
+    let out = st.makeImage()
+    check("滚动时拖选高亮在变（\(label)）", out?.height == 200 + h, "输出高度 \(out?.height ?? 0)，期望 \(200 + h)，结果 \(res)")
+}
+
+// 只有高亮变了、内容没滚：不应拼进东西
+do {
+    let st = Stitcher(colorSpace: space)
+    st.add(image(rows: textViewport(scroll: 0, height: 300, hlRows: 0..<0, hlCols: 0..<W)))
+    let r = st.add(image(rows: textViewport(scroll: 0, height: 300, hlRows: 20..<200, hlCols: 0..<W)))
+    check("只是选中变色没滚动返回 unchanged", r == .unchanged, "\(r)")
+}
+
+// 横向长截图：转置后按竖向拼，再转回来，应和整页一致
+do {
+    let st = Stitcher(colorSpace: space)
+    let scrolls = [0, 90, 180, 260]
+    for sc in scrolls {
+        // 屏幕上看到的是横着的页面（竖向页面转置），程序收到后再转置成竖向来拼
+        let screenImg = Stitcher.transpose(viewport(scroll: sc, header: 0, footer: 0, height: 200), colorSpace: space)!
+        st.add(Stitcher.transpose(screenImg, colorSpace: space)!)
+    }
+    let out = Stitcher.transpose(st.makeImage()!, colorSpace: space)!
+    let back = Stitcher.transpose(out, colorSpace: space)!
+    var expected: [[UInt8]] = []
+    for y in 0..<(260 + 200) { expected.append(pageRow(y)) }
+    check("横向拼接（转置往返）", out.width == 460 && pixels(back) == expected.flatMap { $0 }, "宽 \(out.width)")
+    let tail = st.tailImage(maxRows: 100)!
+    check("实时预览取最后 100 行", tail.height == 100 && pixels(tail) == expected[360..<460].flatMap { $0 })
+}
+
 print(failures == 0 ? "\n全部通过" : "\n失败 \(failures) 项")
 exit(failures == 0 ? 0 : 1)

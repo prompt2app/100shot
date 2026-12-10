@@ -93,6 +93,9 @@ final class AIWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate, NSTextVie
     private let status = NSTextField(labelWithString: "")
     private var resultButtons: [NSButton] = []
     private let keyField = NSSecureTextField()
+    private var configBox: NSBox!
+    private var promptScroll: NSScrollView!
+    private var configToggle: NSButton!
     private let baseField = NSTextField()
     private let modelField = NSTextField()
     private var task: Task<Void, Never>?
@@ -235,6 +238,20 @@ final class AIWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate, NSTextVie
         row("模型", modelField, x: 660, w: 220, value: Prefs.aiModel, placeholder: "gemini-3.1-flash-image")
         box.contentView = inner
         root.addSubview(box)
+        configBox = box
+        promptScroll = scroll
+
+        // 填过 Key 就把接口设置收起来，右下角留个入口
+        configToggle = NSButton(title: "", target: self, action: #selector(toggleConfig))
+        configToggle.isBordered = false
+        configToggle.font = .systemFont(ofSize: 11)
+        configToggle.contentTintColor = .secondaryLabelColor
+        configToggle.image = NSImage(systemSymbolName: "gearshape", accessibilityDescription: nil)
+        configToggle.imagePosition = .imageLeading
+        configToggle.frame = NSRect(x: W - 12 - 120, y: 10, width: 120, height: 20)
+        configToggle.autoresizingMask = [.minXMargin, .maxYMargin]
+        root.addSubview(configToggle)
+        setConfigVisible(Prefs.aiKey.isEmpty)
 
         contentView = root
 
@@ -250,6 +267,20 @@ final class AIWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate, NSTextVie
             promptView.string = AIPresets.items[0].1
         }
         status.stringValue = Prefs.aiKey.isEmpty ? "先在下方填写 API Key" : "选好要求后点「开始美化」，一般 10～30 秒"
+    }
+
+    @objc private func toggleConfig() { setConfigVisible(configBox.isHidden) }
+
+    private func setConfigVisible(_ v: Bool) {
+        configBox.isHidden = !v
+        let top = promptScroll.frame.maxY
+        let bottom: CGFloat = v ? 96 : 12
+        promptScroll.frame = NSRect(x: promptScroll.frame.minX, y: bottom, width: promptScroll.frame.width, height: top - bottom)
+        let sTop = status.frame.maxY
+        let sBottom: CGFloat = v ? 96 : 36
+        status.frame = NSRect(x: status.frame.minX, y: sBottom, width: status.frame.width, height: max(20, sTop - sBottom))
+        configToggle.isHidden = v
+        configToggle.title = " 接口设置"
     }
 
     // 要求框里回车直接开始，Shift+回车换行

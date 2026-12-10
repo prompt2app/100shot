@@ -5,6 +5,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var failedHotKeys: [String] = []
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        // 内部测试：别的程序发通知 + 区域（x,y,w,h，主屏左下角为原点），自动长截图一次。
+        // 只在本地用 DEBUG_HOOKS=1 ./build.sh 编译时才有，正式版没有（否则别的程序能借用屏幕录制权限）
+        #if DEBUG_HOOKS
+        DistributedNotificationCenter.default().addObserver(forName: .init("com.prompt2app.100shot.test-longshot"), object: nil, queue: .main) { n in
+            guard let r = (n.object as? String)?.split(separator: ",").compactMap({ Double($0) }), r.count == 4, let screen = NSScreen.screens.first else { return }
+            LongShotController.startTest(screen: screen, rect: NSRect(x: r[0], y: r[1], width: r[2], height: r[3]))
+        }
+        #endif
         Fonts.registerBundled()
         setupMenu()
         registerHotKeys()
@@ -52,9 +60,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let img = NSImage(size: NSSize(width: 20, height: 18), flipped: false) { _ in
             NSColor.black.set()
             // 选框三个角（右上角留给星光）
-            let f = NSRect(x: 1.5, y: 2, width: 16, height: 14), L: CGFloat = 4
+            let f = NSRect(x: 2, y: 2.5, width: 15, height: 13), L: CGFloat = 4.2
             let p = NSBezierPath()
-            p.lineWidth = 1.6; p.lineCapStyle = .round; p.lineJoinStyle = .round
+            p.lineWidth = 2.2; p.lineCapStyle = .round; p.lineJoinStyle = .round
             for (pt, dx, dy) in [(NSPoint(x: f.minX, y: f.maxY), 1.0, -1.0), (NSPoint(x: f.minX, y: f.minY), 1, 1), (NSPoint(x: f.maxX, y: f.minY), -1, 1)] {
                 p.move(to: NSPoint(x: pt.x, y: pt.y + dy * L)); p.line(to: pt); p.line(to: NSPoint(x: pt.x + dx * L, y: pt.y))
             }
@@ -76,7 +84,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             return true
         }
         img.isTemplate = true
-        img.accessibilityDescription = "百截"
+        img.accessibilityDescription = "100shot"
         return img
     }
 
@@ -114,7 +122,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         item("打开截图文件夹", #selector(openFolder))
         item("设置…", #selector(openSettings), ",", mods: [.command])
         m.addItem(.separator())
-        item("关于百截", #selector(about))
+        item("关于100shot", #selector(about))
         item("退出", #selector(quit), "q", mods: [.command])
         statusItem.menu = m
     }
@@ -161,7 +169,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         NSApp.activate(ignoringOtherApps: true)
         let v = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? ""
         NSApp.orderFrontStandardAboutPanel(options: [
-            .applicationName: "百截 100shot",
+            .applicationName: "100shot",
             .applicationVersion: v,
             .credits: NSAttributedString(string: "免费开源的 Mac 截图工具：截图标注、自媒体风格文字、贴图、识别文字、长截图、AI 美化。\n内置字体：得意黑、站酷快乐体、站酷庆科黄油体、马善政毛笔、思源黑体（均为 SIL OFL 开源协议）。",
                                          attributes: [.font: NSFont.systemFont(ofSize: 11)]),

@@ -14,22 +14,56 @@
 
 > The app interface is currently in Chinese only.
 
+![100shot](docs/screenshots/cover.jpg)
+
 ## Download
 
-Download from **[prompt2app.dev/apps/100shot](https://prompt2app.dev/en/apps/100shot/)** ([direct link](https://prompt2app.dev/downloads/100shot-0.1.0.zip)), unzip it and drag the app into Applications. Also available on [GitHub Releases](https://github.com/prompt2app/100shot/releases).
+Download from **[prompt2app.dev/apps/100shot](https://prompt2app.dev/en/apps/100shot/)** ([direct link](https://prompt2app.dev/downloads/100shot-0.1.1.zip)), unzip it and drag the app into Applications. Also available on [GitHub Releases](https://github.com/prompt2app/100shot/releases).
 
 - macOS 14 or later, Apple silicon and Intel
 - On first capture, allow **Screen Recording** in System Settings → Privacy & Security
 
-## Screenshots
+## See it in action
 
-![Hand-drawn annotations](docs/screenshots/sketch.png)
+### Scrolling capture
+**Longer, and longer still.** Select an area, hit Auto Scroll (or scroll yourself) and 100shot stitches the whole page into one seamless image — vertically or horizontally.
 
-![Blackboard](docs/screenshots/blackboard.png)
+![Scrolling capture](docs/screenshots/long.jpg)
+
+### Numbered steps
+**Step by step, crystal clear.** Click to drop a number and type the note right after it — perfect for tutorials and bug reports.
+
+![Numbered steps](docs/screenshots/steps.jpg)
+
+### Redact
+**Hide what should be hidden.** Drag over phone numbers, amounts or account names to pixelate them.
+
+![Redact](docs/screenshots/mosaic.jpg)
+
+### Hand-drawn annotations
+**Like circling it on paper.** Boxes, ellipses, arrows and the pen can all switch to a sketchy style, with highlighter and fills.
+
+![Hand-drawn annotations](docs/screenshots/sketch-web.jpg)
+
+### Text themes
+**Social-media ready in one click.** Bold headline, sticker label, subtitle, calligraphy, handwriting… font, color and style applied at once.
 
 ![Text themes](docs/screenshots/text-themes.png)
 
-<p><img src="docs/screenshots/shell-iphone.png" width="32%" alt="iPhone frame"> <img src="docs/screenshots/shell-mac.png" width="64%" alt="Mac window frame"></p>
+### OCR
+**If you can see it, you can copy it.** Press ⌥O, select, and the text is on your clipboard — Chinese, English, Japanese and Korean, fully offline.
+
+![OCR](docs/screenshots/ocr.jpg)
+
+### Device frames
+**Dress it up in one click.** MacBook, iPhone, iPad, Mac window or browser frames with real device proportions and a transparent background.
+
+![Device frames](docs/screenshots/shells.jpg)
+
+### Screen whiteboard
+**Draw while you explain.** Press ⌥B to freeze the screen and draw on it, or open a blank blackboard / whiteboard.
+
+![Screen whiteboard](docs/screenshots/blackboard.png)
 
 ## Features
 
@@ -39,7 +73,7 @@ Download from **[prompt2app.dev/apps/100shot](https://prompt2app.dev/en/apps/100
 - **Text themes**: one click applies font, style, color and size (bold headline, sticker label, highlighter, calligraphy, handwriting…)
 - **Whiteboard**: draw on a frozen screen (⌥B), or open a blank blackboard / whiteboard from the menu bar
 - **Device frames**: Mac window, browser, MacBook, iPhone, iPad, transparent background by default
-- **AI beautify**: describe what you want (typing or dictation) and a Gemini image model edits the screenshot. Bring your own API key
+- **AI beautify**: describe what you want (typing or dictation) and a Gemini image model edits the screenshot. Bring your own API key (Settings → AI 美化)
 - Export PNG / JPG / HEIC / TIFF
 
 ## Shortcuts

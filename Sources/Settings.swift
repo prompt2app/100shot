@@ -63,13 +63,16 @@ final class HotKeyRecorder: NSButton {
     }
 }
 
-final class SettingsWindow: NSWindow, NSWindowDelegate {
+final class SettingsWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate {
     static var shared: SettingsWindow?
     private let dirLabel = NSTextField(labelWithString: "")
     private let shadowValue = NSTextField(labelWithString: "")
     private let qualityValue = NSTextField(labelWithString: "")
     private let appButton = NSButton(title: "", target: nil, action: nil)
     private var recorders: [HotKeyRecorder] = []
+    private let aiKeyField = NSSecureTextField()
+    private let aiBaseField = NSTextField()
+    private let aiModelField = NSTextField()
 
     static func show() {
         if shared == nil { shared = SettingsWindow() }
@@ -80,7 +83,7 @@ final class SettingsWindow: NSWindow, NSWindowDelegate {
     private init() {
         let W: CGFloat = 560, H: CGFloat = 860
         super.init(contentRect: NSRect(x: 0, y: 0, width: W, height: H), styleMask: [.titled, .closable], backing: .buffered, defer: false)
-        title = "百截 设置"
+        title = "100shot 设置"
         isReleasedWhenClosed = false
         delegate = self
         center()
@@ -220,10 +223,25 @@ final class SettingsWindow: NSWindow, NSWindowDelegate {
         root.addSubview(appButton)
         y += 44
 
+        section("AI 美化（Gemini 图片模型，需要自己的 API Key）")
+        func aiRow(_ t: String, _ f: NSTextField, _ v: String, _ ph: String) {
+            label(t, w: 70)
+            f.frame = NSRect(x: 110, y: y, width: 410, height: 22)
+            f.stringValue = v
+            f.placeholderString = ph
+            f.delegate = self
+            root.addSubview(f)
+            y += 30
+        }
+        aiRow("API Key", aiKeyField, Prefs.aiKey, "AIza…（在 Google AI Studio 申请）")
+        aiRow("接口地址", aiBaseField, Prefs.aiBaseURL, "https://generativelanguage.googleapis.com")
+        aiRow("模型", aiModelField, Prefs.aiModel, "gemini-3.1-flash-image")
+        y += 10
+
         section("其他")
         check("开机自动启动", SMAppService.mainApp.status == .enabled, #selector(toggleLogin(_:)))
 
-        let note = NSTextField(wrappingLabelWithString: "AI 美化的接口在「AI 美化」窗口底部设置。百截是开源免费软件。")
+        let note = NSTextField(wrappingLabelWithString: "100shot 是开源免费软件。AI 美化的 Key 只存在本机，不会上传到我们的服务器。")
         note.font = .systemFont(ofSize: 11)
         note.textColor = .secondaryLabelColor
         note.frame = NSRect(x: 24, y: y + 6, width: 500, height: 32)
@@ -232,6 +250,12 @@ final class SettingsWindow: NSWindow, NSWindowDelegate {
         setContentSize(NSSize(width: W, height: y + 50))
         root.frame.size.height = y + 50
         contentView = root
+    }
+
+    func controlTextDidChange(_ obj: Notification) {
+        Prefs.aiKey = aiKeyField.stringValue
+        Prefs.aiBaseURL = aiBaseField.stringValue
+        Prefs.aiModel = aiModelField.stringValue
     }
 
     @objc private func resetHotKeys() {
