@@ -1,0 +1,189 @@
+import Cocoa
+import ScreenCaptureKit
+
+/// 一块屏幕的冻结画面
+struct ScreenShot {
+    let screen: NSScreen
+    let displayID: CGDirectDisplayID
+    let image: CGImage
+    var scale: CGFloat { CGFloat(image.width) / screen.frame.width }
+}
+
+enum Capturer {
+    static func displayID(of screen: NSScreen) -> CGDirectDisplayID {
+        (screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber)?.uint32Value ?? CGMainDisplayID()
+    }
+
+    static func screen(for id: CGDirectDisplayID) -> NSScreen? {
+        NSScreen.screens.first { displayID(of: $0) == id }
+    }
+
+    /// 截取所有屏幕（不含本软件自己的窗口）
+    static func captureAll() async throws -> [ScreenShot] {
+        let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
+        let mine = content.applications.filter { $0.processID == getpid() }
+        var shots: [ScreenShot] = []
+        for screen in NSScreen.screens {
+            let id = displayID(of: screen)
+            guard let display = content.displays.first(where: { $0.displayID == id }) else { continue }
+            let filter = SCContentFilter(display: display, excludingApplications: mine, exceptingWindows: [])
+            let cfg = SCStreamConfiguration()
+            let scale = screen.backingScaleFactor
+            cfg.width = Int(screen.frame.width * scale)
+            cfg.height = Int(screen.frame.height * scale)
+            cfg.showsCursor = Prefs.showCursor
+            cfg.captureResolution = .best
+            let img = try await SCScreenshotManager.captureImage(contentFilter: filter, configuration: cfg)
+            shots.append(ScreenShot(screen: screen, displayID: id, image: img))
+        }
+        return shots
+    }
+
+    /// 屏幕上所有普通窗口的位置（Cocoa 全局坐标），从前到后排列
+    static func windowRects() -> [NSRect] {
+        guard let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] else { return [] }
+        let h0 = NSScreen.screens.first?.frame.maxY ?? 0
+        let me = getpid()
+        var out: [NSRect] = []
+        for w in list {
+            guard let pid = w[kCGWindowOwnerPID as String] as? Int32, pid != me,
+                  let layer = w[kCGWindowLayer as String] as? Int, layer >= 0, layer < 1000,
+                  let alpha = w[kCGWindowAlpha as String] as? Double, alpha > 0.01,
+                  let bd = w[kCGWindowBounds as String] as? NSDictionary,
+                  let r = CGRect(dictionaryRepresentation: bd),
+                  r.width > 40, r.height > 20 else { continue }
+            // 层级 0 是普通窗口，菜单栏/程序坞等系统元素也允许选中
+            out.append(NSRect(x: r.minX, y: h0 - r.maxY, width: r.width, height: r.height))
+        }
+        return out
+    }
+}
+
+enum Permission {
+    /// 检查屏幕录制权限，没有就引导用户去打开
+    static func ensureScreenCapture() -> Bool {
+        if CGPreflightScreenCaptureAccess() { return true }
+        CGRequestScreenCaptureAccess()
+        let a = NSAlert()
+        a.messageText = "需要「屏幕录制」权限"
+        a.informativeText = "百截需要屏幕录制权限才能截图。\n请在「系统设置 → 隐私与安全性 → 屏幕与系统录音」里打开「百截」，然后重新截图（有时需要重启百截）。"
+        a.addButton(withTitle: "打开系统设置")
+        a.addButton(withTitle: "稍后")
+        NSApp.activate(ignoringOtherApps: true)
+        if a.runModal() == .alertFirstButtonReturn {
+            NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture")!)
+        }
+        return false
+    }
+
+    static var accessibility: Bool { AXIsProcessTrusted() }
+
+    static func requestAccessibility() {
+        let opts = [kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary
+        _ = AXIsProcessTrustedWithOptions(opts)
+    }
+}
+
+/// 截图结果的输出：复制、保存
+enum Output {
+    static func nsImage(_ cg: CGImage, scale: CGFloat) -> NSImage {
+        NSImage(cgImage: cg, size: NSSize(width: CGFloat(cg.width) / scale, height: CGFloat(cg.height) / scale))
+    }
+
+    /// 按设置里的导出格式编码
+    static func encoded(_ cg: CGImage) -> Data? { ExportFormat.current.encode(cg) }
+
+    static func png(_ cg: CGImage) -> Data? {
+        let rep = NSBitmapImageRep(cgImage: cg)
+        return rep.representation(using: .png, properties: [:])
+    }
+
+    static func copy(_ cg: CGImage, scale: CGFloat) {
+        let pb = NSPasteboard.general
+        pb.clearContents()
+        let img = nsImage(cg, scale: scale)
+        pb.writeObjects([img])
+        if let data = png(cg) { pb.setData(data, forType: .png) }
+    }
+
+    static func copyText(_ s: String) {
+        let pb = NSPasteboard.general
+        pb.clearContents()
+        pb.setString(s, forType: .string)
+    }
+
+    static func fileName() -> String {
+        let f = DateFormatter()
+        f.dateFormat = "yyyy-MM-dd HH.mm.ss"
+        return "百截 \(f.string(from: Date())).\(ExportFormat.current.ext)"
+    }
+
+    @discardableResult
+    static func save(_ cg: CGImage) -> URL? {
+        guard let data = encoded(cg) else { return nil }
+        let ext = "." + ExportFormat.current.ext
+        var url = Prefs.saveDir.appendingPathComponent(fileName())
+        var i = 2
+        while FileManager.default.fileExists(atPath: url.path) {
+            url = Prefs.saveDir.appendingPathComponent(fileName().replacingOccurrences(of: ext, with: " (\(i))" + ext))
+            i += 1
+        }
+        do {
+            try data.write(to: url)
+            return url
+        } catch {
+            Toast.show("保存失败：\(error.localizedDescription)")
+            return nil
+        }
+    }
+
+    /// 弹出「另存为」窗口
+    static func saveAs(_ cg: CGImage) {
+        let panel = NSSavePanel()
+        panel.nameFieldStringValue = fileName()
+        panel.allowedContentTypes = [ExportFormat.current.utType]
+        panel.directoryURL = Prefs.saveDir
+        NSApp.activate(ignoringOtherApps: true)
+        if panel.runModal() == .OK, let url = panel.url, let data = encoded(cg) {
+            try? data.write(to: url)
+            Toast.show("已保存：\(url.lastPathComponent)")
+        }
+    }
+}
+
+/// 屏幕底部的小提示
+enum Toast {
+    private static var window: NSWindow?
+    private static var hideWork: DispatchWorkItem?
+
+    static func show(_ text: String, seconds: Double = 1.8) {
+        hideWork?.cancel()
+        window?.orderOut(nil)
+        let label = NSTextField(labelWithString: text)
+        label.font = .systemFont(ofSize: 14, weight: .medium)
+        label.textColor = .white
+        label.sizeToFit()
+        let pad: CGFloat = 16
+        let size = NSSize(width: label.frame.width + pad * 2, height: label.frame.height + 18)
+        let screen = NSScreen.screens.first { NSMouseInRect(NSEvent.mouseLocation, $0.frame, false) } ?? NSScreen.main!
+        let origin = NSPoint(x: screen.frame.midX - size.width / 2, y: screen.frame.minY + 120)
+        let w = NSWindow(contentRect: NSRect(origin: origin, size: size), styleMask: .borderless, backing: .buffered, defer: false)
+        w.isOpaque = false
+        w.backgroundColor = .clear
+        w.level = .popUpMenu
+        w.ignoresMouseEvents = true
+        w.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
+        let bg = NSView(frame: NSRect(origin: .zero, size: size))
+        bg.wantsLayer = true
+        bg.layer?.backgroundColor = NSColor(white: 0.1, alpha: 0.88).cgColor
+        bg.layer?.cornerRadius = size.height / 2
+        label.frame.origin = NSPoint(x: pad, y: 9)
+        bg.addSubview(label)
+        w.contentView = bg
+        w.orderFrontRegardless()
+        window = w
+        let work = DispatchWorkItem { window?.orderOut(nil); window = nil }
+        hideWork = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + seconds, execute: work)
+    }
+}

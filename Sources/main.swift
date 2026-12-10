@@ -1,0 +1,176 @@
+import Cocoa
+
+final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
+    private var statusItem: NSStatusItem!
+    private var failedHotKeys: [String] = []
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        Fonts.registerBundled()
+        setupMenu()
+        registerHotKeys()
+        NotificationCenter.default.addObserver(self, selector: #selector(hotKeysChanged), name: HotKeys.changed, object: nil)
+        if !failedHotKeys.isEmpty {
+            Toast.show("快捷键被占用：\(failedHotKeys.joined(separator: "、"))", seconds: 4)
+        }
+        // 首次启动就请求屏幕录制权限
+        if !CGPreflightScreenCaptureAccess() { CGRequestScreenCaptureAccess() }
+    }
+
+    private func action(for id: String) -> () -> Void {
+        switch id {
+        case "capture": return { CaptureSession.start() }
+        case "last": return { CaptureSession.start(preselect: .lastRegion) }
+        case "fixed": return { CaptureSession.start(preselect: .fixedSize) }
+        case "window": return { CaptureSession.start(intent: .windowUnderMouse) }
+        case "delay": return { [weak self] in self?.delayedCapture() }
+        case "shell": return { CaptureSession.start(intent: .shell) }
+        case "long": return { CaptureSession.start(intent: .longShot) }
+        case "ocr": return { CaptureSession.start(intent: .ocr) }
+        case "board": return { CaptureSession.startBoard(.screen) }
+        default: return {}
+        }
+    }
+
+    @objc func registerHotKeys() {
+        HotKeyCenter.shared.unregisterAll()
+        failedHotKeys.removeAll()
+        for def in HotKeys.all where !def.disabled {
+            if HotKeyCenter.shared.register(keyCode: def.keyCode, modifiers: def.modifiers, action(for: def.id)) == nil {
+                failedHotKeys.append(def.display)
+            }
+        }
+        rebuildMenu()
+    }
+
+    @objc private func hotKeysChanged() {
+        registerHotKeys()
+        if !failedHotKeys.isEmpty { Toast.show("快捷键被占用：\(failedHotKeys.joined(separator: "、"))", seconds: 4) }
+    }
+
+    /// 菜单栏图标：和程序图标同款的选框角 + 星光，模板图自动适配深浅色菜单栏
+    static func menuBarIcon() -> NSImage {
+        let img = NSImage(size: NSSize(width: 20, height: 18), flipped: false) { _ in
+            NSColor.black.set()
+            // 选框三个角（右上角留给星光）
+            let f = NSRect(x: 1.5, y: 2, width: 16, height: 14), L: CGFloat = 4
+            let p = NSBezierPath()
+            p.lineWidth = 1.6; p.lineCapStyle = .round; p.lineJoinStyle = .round
+            for (pt, dx, dy) in [(NSPoint(x: f.minX, y: f.maxY), 1.0, -1.0), (NSPoint(x: f.minX, y: f.minY), 1, 1), (NSPoint(x: f.maxX, y: f.minY), -1, 1)] {
+                p.move(to: NSPoint(x: pt.x, y: pt.y + dy * L)); p.line(to: pt); p.line(to: NSPoint(x: pt.x + dx * L, y: pt.y))
+            }
+            p.stroke()
+            // 中间的「100」
+            let font = NSFont.systemFont(ofSize: 6.8, weight: .heavy)
+            let t = NSAttributedString(string: "100", attributes: [.font: font, .foregroundColor: NSColor.black, .kern: -0.2])
+            let sz = t.size()
+            t.draw(at: NSPoint(x: f.midX - sz.width / 2, y: f.midY - sz.height / 2 + 0.3))
+            // 右上角星光
+            let cx: CGFloat = 17.3, cy: CGFloat = 15, r: CGFloat = 3.3, k = r * 0.22
+            let s = NSBezierPath()
+            s.move(to: NSPoint(x: cx, y: cy + r))
+            s.curve(to: NSPoint(x: cx + r, y: cy), controlPoint1: NSPoint(x: cx + k, y: cy + k), controlPoint2: NSPoint(x: cx + k, y: cy + k))
+            s.curve(to: NSPoint(x: cx, y: cy - r), controlPoint1: NSPoint(x: cx + k, y: cy - k), controlPoint2: NSPoint(x: cx + k, y: cy - k))
+            s.curve(to: NSPoint(x: cx - r, y: cy), controlPoint1: NSPoint(x: cx - k, y: cy - k), controlPoint2: NSPoint(x: cx - k, y: cy - k))
+            s.curve(to: NSPoint(x: cx, y: cy + r), controlPoint1: NSPoint(x: cx - k, y: cy + k), controlPoint2: NSPoint(x: cx - k, y: cy + k))
+            s.fill()
+            return true
+        }
+        img.isTemplate = true
+        img.accessibilityDescription = "百截"
+        return img
+    }
+
+    private func setupMenu() {
+        statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+        if let b = statusItem.button {
+            b.image = AppDelegate.menuBarIcon()
+        }
+        rebuildMenu()
+    }
+
+    /// 菜单里显示当前快捷键（用户可能改过）
+    private func rebuildMenu() {
+        guard let statusItem else { return }
+        let m = NSMenu()
+        func item(_ title: String, _ sel: Selector, _ key: String = "", mods: NSEvent.ModifierFlags = []) {
+            let i = NSMenuItem(title: title, action: sel, keyEquivalent: key)
+            i.keyEquivalentModifierMask = mods
+            i.target = self
+            m.addItem(i)
+        }
+        let sels: [String: Selector] = [
+            "capture": #selector(capture), "last": #selector(captureLast), "fixed": #selector(captureFixed),
+            "window": #selector(captureWindow), "delay": #selector(captureDelayed), "shell": #selector(captureShell),
+            "long": #selector(captureLong), "ocr": #selector(captureOCR), "board": #selector(screenBoard),
+        ]
+        for def in HotKeys.all {
+            let title = def.id == "long" ? "长截图（滚动截图）" : def.title
+            item(def.disabled ? title : "\(title)    \(def.display)", sels[def.id]!)
+        }
+        item("空白黑板", #selector(blackboard))
+        item("空白白板", #selector(whiteboard))
+        m.addItem(.separator())
+        item("打开图片标注…", #selector(openImage))
+        item("打开截图文件夹", #selector(openFolder))
+        item("设置…", #selector(openSettings), ",", mods: [.command])
+        m.addItem(.separator())
+        item("关于百截", #selector(about))
+        item("退出", #selector(quit), "q", mods: [.command])
+        statusItem.menu = m
+    }
+
+    @objc private func screenBoard() { DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { CaptureSession.startBoard(.screen) } }
+    @objc private func blackboard() { DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { CaptureSession.startBoard(.blackboard) } }
+    @objc private func whiteboard() { DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { CaptureSession.startBoard(.whiteboard) } }
+    @objc private func capture() { DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { CaptureSession.start() } }
+    @objc private func captureLast() { DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { CaptureSession.start(preselect: .lastRegion) } }
+    @objc private func captureDelayed() { delayedCapture() }
+    @objc private func captureLong() { DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { CaptureSession.start(intent: .longShot) } }
+    @objc private func captureFixed() { DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { CaptureSession.start(preselect: .fixedSize) } }
+    @objc private func captureWindow() { DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { CaptureSession.start(intent: .windowUnderMouse) } }
+    @objc private func captureShell() { DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { CaptureSession.start(intent: .shell) } }
+
+    @objc private func openImage() {
+        NSApp.activate(ignoringOtherApps: true)
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = [.image]
+        panel.allowsMultipleSelection = false
+        guard panel.runModal() == .OK, let url = panel.url,
+              let src = CGImageSourceCreateWithURL(url as CFURL, nil),
+              let img = CGImageSourceCreateImageAtIndex(src, 0, nil) else { return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { CaptureSession.startEditing(image: img) }
+    }
+
+    @objc private func captureOCR() { DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { CaptureSession.start(intent: .ocr) } }
+
+    private func delayedCapture() {
+        let n = Prefs.delaySeconds
+        for i in 0..<n {
+            DispatchQueue.main.asyncAfter(deadline: .now() + Double(i)) { Toast.show("\(n - i) 秒后截图", seconds: 0.9) }
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + Double(n)) {
+            CaptureSession.start(preselect: .fullScreenUnderMouse)
+        }
+    }
+
+    @objc private func openFolder() { NSWorkspace.shared.open(Prefs.saveDir) }
+    @objc private func openSettings() { SettingsWindow.show() }
+    @objc private func quit() { NSApp.terminate(nil) }
+
+    @objc private func about() {
+        NSApp.activate(ignoringOtherApps: true)
+        let v = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? ""
+        NSApp.orderFrontStandardAboutPanel(options: [
+            .applicationName: "百截 100shot",
+            .applicationVersion: v,
+            .credits: NSAttributedString(string: "免费开源的 Mac 截图工具：截图标注、自媒体风格文字、贴图、识别文字、长截图、AI 美化。\n内置字体：得意黑、站酷快乐体、站酷庆科黄油体、马善政毛笔、思源黑体（均为 SIL OFL 开源协议）。",
+                                         attributes: [.font: NSFont.systemFont(ofSize: 11)]),
+        ])
+    }
+}
+
+let app = NSApplication.shared
+let delegate = AppDelegate()
+app.delegate = delegate
+app.setActivationPolicy(.accessory)
+app.run()

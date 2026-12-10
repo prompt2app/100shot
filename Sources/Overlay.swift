@@ -1,0 +1,1740 @@
+import Cocoa
+import CoreImage
+
+/// 截图入口带的意图：普通截图、选完直接识别文字 / 长截图 / 带壳，或直接截光标下的窗口
+enum CaptureIntent { case normal, ocr, longShot, shell, windowUnderMouse }
+
+/// 画板：在当前屏幕上随手画，或者开一块空白黑板/白板
+enum Board { case screen, blackboard, whiteboard }
+
+enum Preselect { case none, lastRegion, fullScreenUnderMouse, fixedSize, rect(NSRect) }
+
+// MARK: - 一次截图会话（每块屏幕一个遮罩窗口）
+
+final class CaptureSession {
+    static var current: CaptureSession?
+
+    let intent: CaptureIntent
+    var board: Board?
+    private(set) var windows: [OverlayWindow] = []
+    private(set) var views: [OverlayView] = []
+
+    init(intent: CaptureIntent) { self.intent = intent }
+
+    static func start(intent: CaptureIntent = .normal, preselect: Preselect = .none, board: Board? = nil) {
+        guard current == nil, LongShotController.current == nil else { return }
+        guard Permission.ensureScreenCapture() else { return }
+        let session = CaptureSession(intent: intent)
+        session.board = board
+        current = session
+        let winRects = Capturer.windowRects()
+        Task { @MainActor in
+            do {
+                let shots = try await Capturer.captureAll()
+                session.present(shots: shots, windowRects: winRects, preselect: preselect)
+            } catch {
+                current = nil
+                Toast.show("截图失败：\(error.localizedDescription)", seconds: 3)
+            }
+        }
+    }
+
+    /// 画板：screen 是冻结当前屏幕直接在上面画；黑板/白板是一整块空白屏幕
+    static func startBoard(_ board: Board) {
+        if board == .screen { start(preselect: .fullScreenUnderMouse, board: .screen); return }
+        guard current == nil, LongShotController.current == nil else { return }
+        let mouse = NSEvent.mouseLocation
+        let screen = NSScreen.screens.first { NSMouseInRect(mouse, $0.frame, false) } ?? NSScreen.main!
+        let scale = screen.backingScaleFactor
+        let W = Int(screen.frame.width * scale), H = Int(screen.frame.height * scale)
+        guard let ctx = CGContext(data: nil, width: W, height: H, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                                  bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return }
+        let bg = board == .blackboard ? NSColor(srgbRed: 0.13, green: 0.20, blue: 0.17, alpha: 1) : NSColor(white: 0.99, alpha: 1)
+        ctx.setFillColor(bg.cgColor)
+        ctx.fill(CGRect(x: 0, y: 0, width: W, height: H))
+        guard let img = ctx.makeImage() else { return }
+        let session = CaptureSession(intent: .normal)
+        session.board = board
+        current = session
+        let shot = ScreenShot(screen: screen, displayID: Capturer.displayID(of: screen), image: img)
+        session.present(shots: [shot], windowRects: [], preselect: .rect(screen.frame))
+    }
+
+    /// 打开电脑里的图片做标注：把图片放在一块深色「屏幕」中间，当作截图来编辑
+    static func startEditing(image: CGImage) {
+        guard current == nil, LongShotController.current == nil else { return }
+        let mouse = NSEvent.mouseLocation
+        let screen = NSScreen.screens.first { NSMouseInRect(mouse, $0.frame, false) } ?? NSScreen.main!
+        let scale = screen.backingScaleFactor
+        let sw = screen.frame.width, sh = screen.frame.height
+        var w = CGFloat(image.width) / scale, h = CGFloat(image.height) / scale
+        let k = min(1, sw * 0.9 / w, (sh - 140) * 0.9 / h)
+        w = (w * k).rounded(); h = (h * k).rounded()
+        let rect = NSRect(x: ((sw - w) / 2).rounded(), y: ((sh - h) / 2 + 30).rounded(), width: w, height: h)
+        let W = Int(sw * scale), H = Int(sh * scale)
+        let cs = image.colorSpace ?? CGColorSpace(name: CGColorSpace.sRGB)!
+        guard let ctx = CGContext(data: nil, width: W, height: H, bitsPerComponent: 8, bytesPerRow: 0, space: cs,
+                                  bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return }
+        ctx.setFillColor(NSColor(white: 0.12, alpha: 1).cgColor)
+        ctx.fill(CGRect(x: 0, y: 0, width: W, height: H))
+        ctx.interpolationQuality = .high
+        ctx.draw(image, in: CGRect(x: rect.minX * scale, y: rect.minY * scale, width: rect.width * scale, height: rect.height * scale))
+        guard let composed = ctx.makeImage() else { return }
+        let session = CaptureSession(intent: .normal)
+        current = session
+        let shot = ScreenShot(screen: screen, displayID: Capturer.displayID(of: screen), image: composed)
+        session.present(shots: [shot], windowRects: [rect], preselect: .rect(rect.offsetBy(dx: screen.frame.minX, dy: screen.frame.minY)))
+    }
+
+    private func present(shots: [ScreenShot], windowRects: [NSRect], preselect: Preselect) {
+        let mouse = NSEvent.mouseLocation
+        var keyView: OverlayView?
+        for shot in shots {
+            let f = shot.screen.frame
+            let local = windowRects.compactMap { r -> NSRect? in
+                let i = r.intersection(f)
+                return i.isEmpty ? nil : i.offsetBy(dx: -f.minX, dy: -f.minY)
+            }
+            let win = OverlayWindow(screen: shot.screen)
+            let view = OverlayView(shot: shot, windowRects: local, session: self)
+            win.contentView = view
+            windows.append(win)
+            views.append(view)
+            if NSMouseInRect(mouse, f, false) { keyView = view }
+            switch preselect {
+            case .lastRegion:
+                if let last = Prefs.lastRegion, last.display == shot.displayID {
+                    view.preselect(last.rect)
+                    keyView = view
+                }
+            case .fullScreenUnderMouse:
+                if NSMouseInRect(mouse, f, false) { view.preselect(view.bounds) }
+            case .fixedSize:
+                if NSMouseInRect(mouse, f, false) {
+                    let w = CGFloat(Prefs.presetWidth) / shot.scale, h = CGFloat(Prefs.presetHeight) / shot.scale
+                    let m = NSPoint(x: mouse.x - f.minX, y: mouse.y - f.minY)
+                    var r = NSRect(x: m.x - w / 2, y: m.y - h / 2, width: w, height: h)
+                    r.origin.x = min(max(r.origin.x, 0), max(0, f.width - w))
+                    r.origin.y = min(max(r.origin.y, 0), max(0, f.height - h))
+                    view.preselect(r)
+                }
+            case .rect(let g):
+                if g.intersects(f) { view.preselect(g.offsetBy(dx: -f.minX, dy: -f.minY)); keyView = view }
+            case .none: break
+            }
+        }
+        NSApp.activate(ignoringOtherApps: true)
+        for w in windows { w.orderFrontRegardless() }
+        let kv = keyView ?? views.first
+        kv?.window?.makeKeyAndOrderFront(nil)
+        kv?.window?.makeFirstResponder(kv)
+        if let kv { focus(kv) }
+        NSCursor.crosshair.set()
+        if intent == .windowUnderMouse { kv?.captureHoveredWindow() }
+        if let board { kv?.enterBoard(board) }
+    }
+
+    /// 某块屏幕开始选区后，其他屏幕回到旁观状态
+    func focus(_ v: OverlayView) {
+        for o in views where o !== v { o.setPassive(true) }
+        v.setPassive(false)
+    }
+
+    func end() {
+        for w in windows {
+            w.orderOut(nil)
+            w.contentView = nil
+        }
+        windows.removeAll()
+        views.removeAll()
+        CaptureSession.current = nil
+    }
+}
+
+final class OverlayWindow: NSWindow {
+    init(screen: NSScreen) {
+        super.init(contentRect: screen.frame, styleMask: .borderless, backing: .buffered, defer: false)
+        setFrame(screen.frame, display: false)
+        // 刚好盖住菜单栏和程序坞；不能太高，否则输入法候选词、下拉菜单会被挡住
+        level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.mainMenuWindow)) + 2)
+        isOpaque = true
+        backgroundColor = .black
+        hasShadow = false
+        isReleasedWhenClosed = false
+        acceptsMouseMovedEvents = true
+        collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary]
+        animationBehavior = .none
+    }
+    override var canBecomeKey: Bool { true }
+    override var canBecomeMain: Bool { true }
+}
+
+/// 用闭包绘制的小视图（放大镜、提示条、正在画的标注），坐标和父视图一致
+final class ClosureView: NSView {
+    var drawer: ((CGContext) -> Void)?
+    override var isFlipped: Bool { false }
+    override func draw(_ dirtyRect: NSRect) {
+        guard let ctx = NSGraphicsContext.current?.cgContext else { return }
+        ctx.translateBy(x: -frame.minX, y: -frame.minY)
+        drawer?(ctx)
+    }
+    override func hitTest(_ point: NSPoint) -> NSView? { nil }
+}
+
+// MARK: - 截图编辑视图
+
+final class OverlayView: NSView, NSTextFieldDelegate {
+    enum Phase {
+        case idle
+        case creating(start: NSPoint)
+        case pressing(start: NSPoint)
+        case selected
+        case moving(last: NSPoint)
+        case resizing(handle: Int, orig: NSRect)
+        case drawing(Annotation)
+        case draggingAnno(Annotation, last: NSPoint)
+        case erasing
+    }
+
+    let shot: ScreenShot
+    weak var session: CaptureSession?
+    private let windowRects: [NSRect]
+    private let imageLayer = CALayer()
+    private let holeLayer = CALayer()
+    private let holeImage = CALayer()
+    private let borderLayer = CAShapeLayer()
+    private let handleLayer = CAShapeLayer()
+    private let annoView = ClosureView()
+    private let sizeTagView = ClosureView()
+
+    private(set) var phase: Phase = .idle
+    private(set) var selection: NSRect?
+    private var hoverRect: NSRect?
+    private var mouse = NSPoint.zero
+    private var passive = false
+
+    private var annotations: [Annotation] = []
+    private var redoStack: [Annotation] = []
+    /// 橡皮擦记录：每次拖动擦掉的标注和原来的位置，撤销时放回去
+    private var eraseLog: [(batch: [(Annotation, Int)], count: Int)] = []
+    private var eraseBatch: [(Annotation, Int)] = []
+    private var tool: Tool = .none
+    private var colorIndex = Prefs.colorIndex
+    private var sizeIndex = Prefs.sizeIndex
+    private var textStyle = TextStyle(rawValue: Prefs.textStyle) ?? .bold
+    private var textFont = Prefs.textFont
+    private var textSizeIndex = Prefs.textSizeIndex
+    private var corner = CGFloat(Prefs.cornerRadius)
+    private var shadowOn = Prefs.shadow
+    private lazy var mosaicImage: CGImage? = makeMosaic()
+
+    private var aiMode = false
+    private var aiButton: IconButton?
+    private let aiField = NSTextField(frame: NSRect(x: 0, y: 0, width: 340, height: 26))
+    private var editField: NSTextField?
+    private let liveView = ClosureView()
+    private var liveAnno: Annotation?
+    private let magView = ClosureView()
+    private let hintView = ClosureView()
+    private var editAnno: Annotation?
+
+    private let toolbar = HUDPanel(frame: .zero)
+    private let optionsBar = HUDPanel(frame: .zero)
+    private let topBar = HUDPanel(frame: .zero)
+    private var toolButtons: [Tool: IconButton] = [:]
+    private var undoButton: IconButton!
+    private var redoButton: IconButton!
+    private let sizeLabel = hudLabel("0 × 0", size: 12)
+    private let cornerSlider = NSSlider(value: 0, minValue: 0, maxValue: 40, target: nil, action: nil)
+    private let cornerValue = hudLabel("0", size: 12)
+    private let shadowCheck = NSButton(checkboxWithTitle: "阴影", target: nil, action: nil)
+
+    init(shot: ScreenShot, windowRects: [NSRect], session: CaptureSession) {
+        self.shot = shot
+        self.windowRects = windowRects
+        self.session = session
+        super.init(frame: NSRect(origin: .zero, size: shot.screen.frame.size))
+        wantsLayer = true
+        layer?.backgroundColor = NSColor.black.cgColor
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        // 背景：预先变暗的整屏截图，打开后再也不变
+        imageLayer.contents = OverlayView.dimmed(shot.image) ?? shot.image
+        imageLayer.frame = bounds
+        imageLayer.contentsGravity = .resize
+        imageLayer.zPosition = -10
+        layer?.addSublayer(imageLayer)
+        // 选区：只有选区大小，里面放原图（不变暗）
+        holeLayer.masksToBounds = true
+        holeLayer.zPosition = -9
+        holeLayer.isHidden = true
+        holeImage.contents = shot.image
+        holeImage.contentsGravity = .resize
+        holeLayer.addSublayer(holeImage)
+        layer?.addSublayer(holeLayer)
+        let blue = NSColor(srgbRed: 0.1, green: 0.5, blue: 1, alpha: 1).cgColor
+        borderLayer.fillColor = nil
+        borderLayer.strokeColor = blue
+        borderLayer.zPosition = -7
+        handleLayer.fillColor = blue
+        handleLayer.strokeColor = NSColor.white.cgColor
+        handleLayer.lineWidth = 1.5
+        handleLayer.zPosition = -6
+        layer?.addSublayer(borderLayer)
+        layer?.addSublayer(handleLayer)
+        CATransaction.commit()
+        annoView.wantsLayer = true
+        annoView.drawer = { [weak self] ctx in
+            guard let self else { return }
+            for a in self.annotations where a !== self.liveAnno { a.draw(in: ctx, mosaic: self.mosaicImage, mosaicRect: self.bounds) }
+        }
+        addSubview(annoView)
+        sizeTagView.wantsLayer = true
+        sizeTagView.drawer = { [weak self] ctx in self?.drawSizeTag(ctx) }
+        addSubview(sizeTagView)
+        buildToolbar()
+        buildTopBar()
+        liveView.wantsLayer = true
+        magView.wantsLayer = true
+        hintView.wantsLayer = true
+        liveView.drawer = { [weak self] ctx in
+            guard let self, let a = self.liveAnno else { return }
+            a.draw(in: ctx, mosaic: a.tool == .mosaic ? self.mosaicImage : nil, mosaicRect: self.bounds)
+        }
+        magView.drawer = { [weak self] ctx in self?.drawMagnifier(ctx) }
+        hintView.drawer = { [weak self] ctx in self?.drawHint(ctx) }
+        addSubview(liveView)
+        addSubview(magView)
+        addSubview(hintView)
+        liveView.isHidden = true
+        for v in [toolbar, optionsBar, topBar] {
+            v.isHidden = true
+            addSubview(v)
+        }
+        addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseMoved, .activeAlways, .inVisibleRect, .mouseEnteredAndExited], owner: self))
+        mouse = convert(window?.mouseLocationOutsideOfEventStream ?? .zero, from: nil)
+        let m = NSEvent.mouseLocation
+        let f = shot.screen.frame
+        mouse = NSPoint(x: m.x - f.minX, y: m.y - f.minY)
+        updateHover()
+        updateAux()
+        refresh()
+    }
+    required init?(coder: NSCoder) { fatalError() }
+
+    override var acceptsFirstResponder: Bool { true }
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+    override var isFlipped: Bool { false }
+
+    func setPassive(_ p: Bool) {
+        passive = p
+        if p {
+            hoverRect = nil
+            if selection == nil { phase = .idle }
+        }
+        refresh()
+        updateAux()
+    }
+
+    func preselect(_ r: NSRect) {
+        selection = r.intersection(bounds).integral
+        phase = .selected
+        layoutControls()
+        refresh()
+        updateAux()
+    }
+
+    // MARK: 工具栏
+
+    private func buildToolbar() {
+        let tools: [(Tool, String, String)] = [
+            (.rect, "square", "矩形"),
+            (.ellipse, "circle", "椭圆"),
+            (.arrow, "arrow.up.right", "箭头"),
+            (.line, "line.diagonal", "直线"),
+            (.diamond, "diamond", "菱形"),
+            (.pen, "pencil.tip", "画笔"),
+            (.text, "textformat", "文字"),
+            (.mosaic, "checkerboard.rectangle", "马赛克"),
+            (.number, "1.circle", "序号"),
+            (.eraser, "eraser", "橡皮擦：拖过去就擦掉"),
+        ]
+        var views: [NSView] = []
+        for (t, sym, tip) in tools {
+            let b = IconButton(symbol: sym, tip: tip, target: self, action: #selector(toolClicked(_:)))
+            b.tag = t.rawValue
+            toolButtons[t] = b
+            views.append(b)
+        }
+        views.append(separator())
+        let pin = IconButton(symbol: "pin", tip: "贴到屏幕", target: self, action: #selector(pinAction))
+        let ocr = IconButton(symbol: "text.viewfinder", tip: "识别文字", target: self, action: #selector(ocrAction))
+        let long = IconButton(symbol: "arrow.up.and.down.text.horizontal", tip: "长截图（滚动截图）", target: self, action: #selector(longAction))
+        let ai = IconButton(symbol: "sparkles", tip: "AI 美化：说出需求，AI 帮你美化", target: self, action: #selector(aiAction))
+        aiButton = ai
+        ai.tint = NSColor(srgbRed: 1, green: 0.8, blue: 0.3, alpha: 1)
+        let shellBtn = IconButton(symbol: "macwindow", tip: "带壳截图（Mac 窗口 / 浏览器 / 手机外壳）", target: self, action: #selector(shellAction))
+        views += [pin, ocr, long, shellBtn, ai, separator()]
+        undoButton = IconButton(symbol: "arrow.uturn.backward", tip: "撤销 ⌘Z", target: self, action: #selector(undo))
+        redoButton = IconButton(symbol: "arrow.uturn.forward", tip: "重做 ⇧⌘Z", target: self, action: #selector(redo))
+        let save = IconButton(symbol: "square.and.arrow.down", tip: "保存 ⌘S（按住 ⌥ 另存为）", target: self, action: #selector(saveAction))
+        let cancel = IconButton(symbol: "xmark", tip: "取消 Esc", pointSize: 16, target: self, action: #selector(cancelAction))
+        cancel.tint = NSColor(srgbRed: 1, green: 0.35, blue: 0.3, alpha: 1)
+        let done = IconButton(symbol: "checkmark", tip: "完成并复制 ⏎", pointSize: 17, target: self, action: #selector(doneAction))
+        done.tint = NSColor(srgbRed: 0.25, green: 0.85, blue: 0.4, alpha: 1)
+        views += [undoButton, redoButton, save, cancel, done]
+        layoutRow(views, in: toolbar, height: 40)
+        updateUndoButtons()
+    }
+
+    private func buildTopBar() {
+        cornerSlider.target = self
+        cornerSlider.action = #selector(cornerChanged)
+        cornerSlider.doubleValue = Double(corner)
+        cornerSlider.controlSize = .small
+        cornerSlider.frame.size = NSSize(width: 110, height: 18)
+        cornerValue.stringValue = "\(Int(corner))"
+        cornerValue.frame.size.width = 22
+        shadowCheck.target = self
+        shadowCheck.action = #selector(shadowChanged)
+        shadowCheck.state = shadowOn ? .on : .off
+        shadowCheck.attributedTitle = NSAttributedString(string: "阴影", attributes: [.foregroundColor: NSColor(white: 0.92, alpha: 1), .font: NSFont.systemFont(ofSize: 12)])
+        shadowCheck.sizeToFit()
+        sizeLabel.font = .monospacedDigitSystemFont(ofSize: 12, weight: .medium)
+        sizeLabel.frame.size.width = 88
+        layoutRow([sizeLabel, hudLabel("圆角"), cornerSlider, cornerValue, shadowCheck], in: topBar, height: 30, padding: 10, spacing: 6)
+    }
+
+    private func rebuildOptionsBar() {
+        if aiMode { buildAIBar(); return }
+        guard tool != .none else { optionsBar.isHidden = true; return }
+        var views: [NSView] = []
+        if tool == .text {
+            // 主题（样式按钮写上名字，见 StyleChip）：一键套用字体+样式+颜色+字号，选过的就是下次的默认
+            let theme = NSPopUpButton(frame: NSRect(x: 0, y: 0, width: 130, height: 26), pullsDown: false)
+            theme.appearance = NSAppearance(named: .darkAqua)
+            let current = TextTheme.matching(style: textStyle, font: textFont, color: colorIndex, size: textSizeIndex)
+            theme.addItem(withTitle: "自定义")
+            theme.lastItem?.isHidden = current != nil
+            for t in TextTheme.all {
+                theme.addItem(withTitle: t.name)
+                theme.lastItem?.image = t.preview()
+                theme.lastItem?.title = ""
+                theme.lastItem?.toolTip = t.name
+            }
+            theme.selectItem(at: current.map { $0 + 1 } ?? 0)
+            theme.target = self
+            theme.action = #selector(themeChanged(_:))
+            theme.toolTip = "文字主题"
+            views.append(hudLabel("主题"))
+            views.append(theme)
+            views.append(separator())
+            views.append(hudLabel("样式"))
+            for s in TextStyle.allCases {
+                let chip = StyleChip(style: s, target: self, action: #selector(styleClicked(_:)))
+                chip.color = Palette.colors[colorIndex]
+                chip.isOn = s == textStyle
+                views.append(chip)
+            }
+            views.append(separator())
+            let pop = NSPopUpButton(frame: NSRect(x: 0, y: 0, width: 120, height: 24), pullsDown: false)
+            pop.controlSize = .small
+            for (i, f) in Fonts.all.enumerated() {
+                pop.addItem(withTitle: f.name)
+                if let font = f.font(13) {
+                    pop.item(at: i)?.attributedTitle = NSAttributedString(string: f.name, attributes: [.font: font])
+                }
+            }
+            pop.selectItem(at: min(textFont, Fonts.all.count - 1))
+            pop.target = self
+            pop.action = #selector(fontChanged(_:))
+            pop.appearance = NSAppearance(named: .darkAqua)
+            views.append(pop)
+            let seg = NSSegmentedControl(labels: Palette.textSizeNames, trackingMode: .selectOne, target: self, action: #selector(textSizeChanged(_:)))
+            seg.controlSize = .small
+            seg.selectedSegment = textSizeIndex
+            seg.appearance = NSAppearance(named: .darkAqua)
+            seg.sizeToFit()
+            views.append(seg)
+        } else {
+            if tool == .eraser {
+                views.append(hudLabel("按住拖过要擦的标注，⌘Z 可恢复"))
+                layoutRow(views, in: optionsBar, height: 36, padding: 10, spacing: 4)
+                optionsBar.isHidden = false
+                return
+            }
+            if tool == .arrow {
+                let seg = NSSegmentedControl(labels: ArrowHead.allCases.map(\.name), trackingMode: .selectOne, target: self, action: #selector(arrowHeadChanged(_:)))
+                seg.controlSize = .small
+                seg.selectedSegment = Prefs.arrowHead
+                seg.appearance = NSAppearance(named: .darkAqua)
+                seg.sizeToFit()
+                views += [seg, separator()]
+            }
+            if [.rect, .ellipse, .diamond].contains(tool) {
+                views.append(hudLabel("填充"))
+                for (i, c) in Palette.fills.enumerated() {
+                    let dot = ColorDot(color: i == 0 ? NSColor(white: 1, alpha: 0.15) : c, target: self, action: #selector(fillClicked(_:)))
+                    dot.tag = i
+                    dot.isOn = i == Prefs.fill
+                    dot.toolTip = i == 0 ? "不填充" : "填充底色"
+                    views.append(dot)
+                }
+                views.append(separator())
+            }
+            if tool.sketchable {
+                let op = NSSlider(value: Prefs.opacity * 100, minValue: 10, maxValue: 100, target: self, action: #selector(opacityChanged(_:)))
+                op.controlSize = .small
+                op.frame.size = NSSize(width: 70, height: 18)
+                op.toolTip = "透明度"
+                views += [hudLabel("透明"), op, separator()]
+            }
+            if tool.sketchable {
+                let b = NSButton(checkboxWithTitle: "手绘", target: self, action: #selector(sketchChanged(_:)))
+                b.state = Prefs.sketch ? .on : .off
+                b.attributedTitle = NSAttributedString(string: "手绘", attributes: [.foregroundColor: NSColor(white: 0.92, alpha: 1), .font: NSFont.systemFont(ofSize: 12)])
+                b.toolTip = "手绘风格：线条像手画的（类似 Excalidraw）"
+                b.sizeToFit()
+                views += [b, separator()]
+            }
+            let dots: [CGFloat] = [4, 7, 11]
+            for (i, d) in dots.enumerated() {
+                let b = SizeDot(dot: d, target: self, action: #selector(sizeClicked(_:)))
+                b.tag = i
+                b.isOn = i == sizeIndex
+                views.append(b)
+            }
+        }
+        if tool != .mosaic {
+            views.append(separator())
+            for (i, c) in Palette.colors.enumerated() {
+                let dot = ColorDot(color: c, target: self, action: #selector(colorClicked(_:)))
+                dot.tag = i
+                dot.isOn = i == colorIndex
+                views.append(dot)
+            }
+        }
+        layoutRow(views, in: optionsBar, height: 36, padding: 8, spacing: 4)
+        optionsBar.isHidden = false
+    }
+
+    private func layoutControls() {
+        let show: Bool
+        switch phase {
+        case .selected, .drawing, .draggingAnno: show = selection != nil && session?.intent == .normal
+        default: show = false
+        }
+        toolbar.isHidden = !show
+        topBar.isHidden = !show
+        if !show { optionsBar.isHidden = true; return }
+        guard let s = selection else { return }
+        if optionsBar.isHidden && (tool != .none || aiMode) { rebuildOptionsBar() }
+
+        let gap: CGFloat = 8
+        let tb = toolbar.frame.size
+        var x = min(max(4, s.maxX - tb.width), bounds.width - tb.width - 4)
+        let ob = optionsBar.isHidden ? 0 : optionsBar.frame.height + 6
+        var y = s.minY - tb.height - gap
+        var optionsBelow = true
+        if y - ob < 4 {
+            y = s.maxY + gap
+            optionsBelow = false
+            if y + tb.height + ob > bounds.height - 4 {
+                y = s.minY + gap + ob
+                optionsBelow = true
+            }
+        }
+        toolbar.setFrameOrigin(NSPoint(x: x, y: y))
+        if !optionsBar.isHidden {
+            let ow = optionsBar.frame.width
+            let ox = min(max(4, x + tb.width - ow), bounds.width - ow - 4)
+            let oy = optionsBelow ? y - optionsBar.frame.height - 6 : y + tb.height + 6
+            optionsBar.setFrameOrigin(NSPoint(x: ox, y: oy))
+        }
+
+        sizeLabel.stringValue = "\(Int((s.width * shot.scale).rounded())) × \(Int((s.height * shot.scale).rounded()))"
+        let t = topBar.frame.size
+        x = min(max(4, s.minX), bounds.width - t.width - 4)
+        y = s.maxY + 6
+        if y + t.height > bounds.height - 2 { y = s.maxY - t.height - 6 }
+        // 别和工具栏重叠
+        if NSRect(origin: NSPoint(x: x, y: y), size: t).intersects(toolbar.frame) { y = s.maxY - t.height - 6 }
+        topBar.setFrameOrigin(NSPoint(x: x, y: y))
+    }
+
+    private func updateUndoButtons() {
+        let canUndo = !annotations.isEmpty || !eraseLog.isEmpty
+        undoButton?.isEnabled = canUndo
+        redoButton?.isEnabled = !redoStack.isEmpty
+        undoButton?.alphaValue = canUndo ? 1 : 0.4
+        redoButton?.alphaValue = redoStack.isEmpty ? 0.4 : 1
+    }
+
+    // MARK: 工具栏动作
+
+    /// 进入画板：直接拿起画笔；黑板默认白色粉笔，白板默认黑色
+    func enterBoard(_ board: Board) {
+        tool = .pen
+        if board == .blackboard && [7, 3, 4].contains(colorIndex) { colorIndex = 6 }
+        if board == .whiteboard && [6, 1].contains(colorIndex) { colorIndex = 7 }
+        for (k, btn) in toolButtons { btn.isOn = k == tool }
+        optionsBar.isHidden = true
+        rebuildOptionsBar()
+        layoutControls()
+        updateCursor()
+        Toast.show(board == .screen ? "画板：随手画，回车复制，Esc 退出" : "随手画，回车复制，Esc 退出")
+    }
+
+    @objc private func toolClicked(_ b: IconButton) {
+        commitText()
+        let t = Tool(rawValue: b.tag) ?? .none
+        tool = (tool == t) ? .none : t
+        aiMode = false
+        aiButton?.isOn = false
+        for (k, btn) in toolButtons { btn.isOn = k == tool }
+        optionsBar.isHidden = true
+        rebuildOptionsBar()
+        layoutControls()
+        window?.makeFirstResponder(self)
+    }
+
+    @objc private func colorClicked(_ b: ColorDot) {
+        colorIndex = b.tag
+        Prefs.colorIndex = colorIndex
+        if let a = editAnno { a.color = Palette.colors[colorIndex]; updateLive() }
+        rebuildOptionsBar()
+        refocusEditor()
+    }
+
+    @objc private func arrowHeadChanged(_ s: NSSegmentedControl) {
+        Prefs.arrowHead = s.selectedSegment
+        window?.makeFirstResponder(self)
+    }
+
+    @objc private func fillClicked(_ b: ColorDot) {
+        Prefs.fill = b.tag
+        rebuildOptionsBar()
+        window?.makeFirstResponder(self)
+    }
+
+    @objc private func opacityChanged(_ s: NSSlider) {
+        Prefs.opacity = s.doubleValue / 100
+    }
+
+    @objc private func sketchChanged(_ b: NSButton) {
+        Prefs.sketch = b.state == .on
+        window?.makeFirstResponder(self)
+    }
+
+    @objc private func sizeClicked(_ b: SizeDot) {
+        sizeIndex = b.tag
+        Prefs.sizeIndex = sizeIndex
+        rebuildOptionsBar()
+    }
+
+    @objc private func styleClicked(_ b: StyleChip) {
+        textStyle = b.style
+        Prefs.textStyle = textStyle.rawValue
+        if let a = editAnno { a.style = textStyle; syncEditor() }
+        rebuildOptionsBar()
+        refocusEditor()
+    }
+
+    @objc private func themeChanged(_ p: NSPopUpButton) {
+        let i = p.indexOfSelectedItem - 1
+        guard i >= 0, i < TextTheme.all.count else { return }
+        let t = TextTheme.all[i]
+        textStyle = t.style; textFont = t.fontIndex; colorIndex = t.color; textSizeIndex = t.size
+        Prefs.textStyle = textStyle.rawValue; Prefs.textFont = textFont; Prefs.colorIndex = colorIndex; Prefs.textSizeIndex = textSizeIndex
+        if let a = editAnno {
+            a.style = textStyle; a.fontIndex = textFont; a.color = Palette.colors[colorIndex]; a.fontSize = Palette.textSizes[textSizeIndex]
+            syncEditor()
+        }
+        rebuildOptionsBar()
+        refocusEditor()
+    }
+
+    @objc private func fontChanged(_ p: NSPopUpButton) {
+        textFont = p.indexOfSelectedItem
+        Prefs.textFont = textFont
+        if let a = editAnno { a.fontIndex = textFont; syncEditor() }
+        rebuildOptionsBar()
+        refocusEditor()
+    }
+
+    @objc private func textSizeChanged(_ s: NSSegmentedControl) {
+        textSizeIndex = s.selectedSegment
+        Prefs.textSizeIndex = textSizeIndex
+        if let a = editAnno { a.fontSize = Palette.textSizes[textSizeIndex]; syncEditor() }
+        rebuildOptionsBar()
+        refocusEditor()
+    }
+
+    @objc private func cornerChanged() {
+        corner = CGFloat(cornerSlider.doubleValue.rounded())
+        cornerValue.stringValue = "\(Int(corner))"
+        Prefs.cornerRadius = Double(corner)
+        refresh()
+    }
+
+    @objc private func shadowChanged() {
+        shadowOn = shadowCheck.state == .on
+        Prefs.shadow = shadowOn
+    }
+
+    @objc func undo() {
+        commitText()
+        // 最近一步是橡皮擦：把擦掉的放回原位
+        if let last = eraseLog.last, last.count == annotations.count {
+            eraseLog.removeLast()
+            for (a, i) in last.batch.reversed() { annotations.insert(a, at: min(i, annotations.count)) }
+            updateUndoButtons()
+            refresh()
+            return
+        }
+        guard let a = annotations.popLast() else { return }
+        redoStack.append(a)
+        updateUndoButtons()
+        refresh()
+    }
+
+    @objc func redo() {
+        guard let a = redoStack.popLast() else { return }
+        annotations.append(a)
+        updateUndoButtons()
+        refresh()
+    }
+
+    @objc private func cancelAction() { session?.end() }
+
+    @objc private func doneAction() {
+        guard let (img, scale) = finish(effects: true) else { return }
+        Output.copy(img, scale: scale)
+        if Prefs.autoSave, let url = Output.save(img) {
+            Toast.show("已复制，并保存到 \(url.deletingLastPathComponent().lastPathComponent)")
+        } else {
+            Toast.show("已复制到剪贴板")
+        }
+    }
+
+    @objc private func saveAction() {
+        let saveAs = NSEvent.modifierFlags.contains(.option)
+        guard let (img, scale) = finish(effects: true) else { return }
+        Output.copy(img, scale: scale)
+        if saveAs {
+            Output.saveAs(img)
+        } else if let url = Output.save(img) {
+            Toast.show("已保存：\(url.lastPathComponent)")
+        }
+    }
+
+    @objc private func pinAction() {
+        guard let sel = selection, let (img, scale) = finish(effects: false) else { return }
+        let f = shot.screen.frame
+        PinWindow.pin(img, scale: scale, at: sel.offsetBy(dx: f.minX, dy: f.minY))
+    }
+
+    @objc private func ocrAction() {
+        guard let (img, _) = finish(effects: false) else { return }
+        OCRWindow.recognize(img)
+    }
+
+    @objc private func shellAction() {
+        guard let (img, scale) = finish(effects: false) else { return }
+        ShellWindow.open(img, scale: scale)
+    }
+
+    /// 直接截光标下的窗口（⌥Z）
+    func captureHoveredWindow() {
+        selection = (windowRects.first { $0.contains(mouse) } ?? bounds).intersection(bounds).integral
+        phase = .selected
+        doneAction()
+    }
+
+    /// 截图时双击 ⌥：保存并用指定软件打开
+    private var lastOptionDown: Date?
+    override func flagsChanged(with event: NSEvent) {
+        let optionDown = event.modifierFlags.contains(.option) && (event.keyCode == 58 || event.keyCode == 61)
+        guard optionDown else { return }
+        if let last = lastOptionDown, Date().timeIntervalSince(last) < 0.4 {
+            lastOptionDown = nil
+            saveAndOpen()
+        } else {
+            lastOptionDown = Date()
+        }
+    }
+
+    private func saveAndOpen() {
+        guard selection != nil, editAnno == nil else { return }
+        guard let (img, scale) = finish(effects: true) else { return }
+        Output.copy(img, scale: scale)
+        if let url = Output.save(img) {
+            OpenWith.open(url)
+            Toast.show("已保存，用「\(OpenWith.appName)」打开")
+        }
+    }
+
+    // MARK: 多窗口截图（按住 Shift 依次点选窗口，点桌面用壁纸做底）
+
+    private var multi: [Int] = []          // windowRects 的下标
+    private var multiDesktop = false
+    private var multiLayers: [CALayer] = []
+    private let multiBar = HUDPanel(frame: .zero)
+    private let multiLabel = hudLabel("", size: 13)
+    private var multiActive: Bool { !multi.isEmpty }
+
+    private func toggleMulti(at p: NSPoint) {
+        if let i = windowRects.firstIndex(where: { $0.contains(p) }) {
+            if let k = multi.firstIndex(of: i) { multi.remove(at: k) } else { multi.append(i) }
+        } else {
+            multiDesktop.toggle()
+        }
+        refreshMulti()
+    }
+
+    private func refreshMulti() {
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        multiLayers.forEach { $0.removeFromSuperlayer() }
+        multiLayers.removeAll()
+        for i in multi {
+            let r = windowRects[i]
+            let hole = CALayer()
+            hole.frame = r
+            hole.masksToBounds = true
+            hole.zPosition = -8
+            let img = CALayer()
+            img.contents = shot.image
+            img.contentsGravity = .resize
+            img.frame = bounds.offsetBy(dx: -r.minX, dy: -r.minY)
+            hole.addSublayer(img)
+            let border = CAShapeLayer()
+            border.path = CGPath(rect: r.insetBy(dx: 1.5, dy: 1.5), transform: nil)
+            border.fillColor = nil
+            border.strokeColor = NSColor(srgbRed: 0.2, green: 0.8, blue: 0.4, alpha: 1).cgColor
+            border.lineWidth = 3
+            border.zPosition = -5
+            layer?.addSublayer(hole)
+            layer?.addSublayer(border)
+            multiLayers += [hole, border]
+        }
+        CATransaction.commit()
+
+        if multi.isEmpty && !multiDesktop {
+            multiBar.isHidden = true
+            return
+        }
+        multiLabel.stringValue = "已选 \(multi.count) 个窗口" + (multiDesktop ? " + 桌面壁纸做底" : "") + "  ·  Shift+点击继续选"
+        multiLabel.sizeToFit()
+        var views: [NSView] = [multiLabel, separator()]
+        for (t, sel) in [("完成", #selector(multiDone)), ("保存", #selector(multiSave)), ("带壳", #selector(multiShell)), ("贴图", #selector(multiPin)), ("取消", #selector(cancelAction))] {
+            let b = NSButton(title: t, target: self, action: sel)
+            b.bezelStyle = .rounded
+            b.controlSize = .small
+            b.appearance = NSAppearance(named: .darkAqua)
+            b.sizeToFit()
+            views.append(b)
+        }
+        layoutRow(views, in: multiBar, height: 38, padding: 12, spacing: 6)
+        if multiBar.superview == nil { addSubview(multiBar) }
+        multiBar.isHidden = multi.isEmpty
+        multiBar.setFrameOrigin(NSPoint(x: (bounds.width - multiBar.frame.width) / 2, y: 90))
+    }
+
+    /// 只保留选中的窗口，各自带圆角和阴影，其他地方透明（或用壁纸做底）
+    private func renderMulti() -> CGImage? {
+        guard !multi.isEmpty else { return nil }
+        let rects = multi.map { windowRects[$0] }
+        let union = rects.dropFirst().reduce(rects[0]) { $0.union($1) }
+        let pad: CGFloat = 40
+        let canvas = union.insetBy(dx: -pad, dy: -pad).intersection(multiDesktop ? bounds : union.insetBy(dx: -pad, dy: -pad))
+        let scale = shot.scale
+        let W = Int((canvas.width * scale).rounded()), H = Int((canvas.height * scale).rounded())
+        let cs = shot.image.colorSpace ?? CGColorSpace(name: CGColorSpace.sRGB)!
+        guard let ctx = CGContext(data: nil, width: W, height: H, bitsPerComponent: 8, bytesPerRow: 0, space: cs,
+                                  bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
+        ctx.scaleBy(x: scale, y: scale)
+        ctx.translateBy(x: -canvas.minX, y: -canvas.minY)
+        if multiDesktop, let url = NSWorkspace.shared.desktopImageURL(for: shot.screen),
+           let wp = NSImage(contentsOf: url)?.cgImage(forProposedRect: nil, context: nil, hints: nil) {
+            // 壁纸按「填满屏幕」铺
+            let k = max(bounds.width / CGFloat(wp.width), bounds.height / CGFloat(wp.height))
+            let sz = CGSize(width: CGFloat(wp.width) * k, height: CGFloat(wp.height) * k)
+            ctx.draw(wp, in: CGRect(x: (bounds.width - sz.width) / 2, y: (bounds.height - sz.height) / 2, width: sz.width, height: sz.height))
+        }
+        // windowRects 是从前到后排列，画的时候从后往前
+        for i in multi.sorted(by: >) {
+            let r = windowRects[i]
+            let path = CGPath(roundedRect: r, cornerWidth: 10, cornerHeight: 10, transform: nil)
+            ctx.saveGState()
+            ctx.setShadow(offset: CGSize(width: 0, height: -8), blur: 24, color: NSColor(white: 0, alpha: 0.4).cgColor)
+            ctx.addPath(path)
+            ctx.setFillColor(NSColor.black.cgColor)
+            ctx.fillPath()
+            ctx.restoreGState()
+            ctx.saveGState()
+            ctx.addPath(path)
+            ctx.clip()
+            ctx.draw(shot.image, in: bounds)
+            ctx.restoreGState()
+        }
+        return ctx.makeImage()
+    }
+
+    private func finishMulti() -> (CGImage, CGFloat)? {
+        guard let img = renderMulti() else { return nil }
+        session?.end()
+        return (img, shot.scale)
+    }
+
+    @objc private func multiDone() {
+        guard let (img, scale) = finishMulti() else { return }
+        Output.copy(img, scale: scale)
+        if Prefs.autoSave { Output.save(img) }
+        Toast.show("已复制 \(multi.count) 个窗口")
+    }
+    @objc private func multiSave() {
+        guard let (img, scale) = finishMulti() else { return }
+        Output.copy(img, scale: scale)
+        if let u = Output.save(img) { Toast.show("已保存：\(u.lastPathComponent)") }
+    }
+    @objc private func multiShell() {
+        guard let (img, scale) = finishMulti() else { return }
+        ShellWindow.open(img, scale: scale)
+    }
+    @objc private func multiPin() {
+        guard let (img, scale) = finishMulti() else { return }
+        let c = NSEvent.mouseLocation
+        let s = NSSize(width: CGFloat(img.width) / scale, height: CGFloat(img.height) / scale)
+        PinWindow.pin(img, scale: scale, at: NSRect(x: c.x - s.width / 2, y: c.y - s.height / 2, width: s.width, height: s.height))
+    }
+
+    @objc private func longAction() {
+        guard let sel = selection else { return }
+        saveLastRegion()
+        let screen = shot.screen
+        session?.end()
+        LongShotController.start(screen: screen, rect: sel)
+    }
+
+    @objc private func aiAction() {
+        commitText()
+        aiMode.toggle()
+        aiButton?.isOn = aiMode
+        if aiMode {
+            tool = .none
+            for (_, b) in toolButtons { b.isOn = false }
+        }
+        optionsBar.isHidden = true
+        rebuildOptionsBar()
+        layoutControls()
+        if aiMode {
+            window?.makeFirstResponder(aiField)
+        } else {
+            window?.makeFirstResponder(self)
+        }
+    }
+
+    /// AI 输入条：一句话说需求，回车直接交给 AI
+    private func buildAIBar() {
+        aiField.placeholderString = "说说想怎么美化，回车交给 AI（不填就加精美背景）"
+        aiField.font = .systemFont(ofSize: 13)
+        aiField.bezelStyle = .roundedBezel
+        aiField.appearance = NSAppearance(named: .darkAqua)
+        aiField.target = self
+        aiField.action = #selector(aiSubmit)
+        aiField.frame.size = NSSize(width: 360, height: 26)
+        let mic = IconButton(symbol: "mic.fill", tip: "语音输入（系统听写）", size: 28, pointSize: 14, target: self, action: #selector(aiDictate))
+        let go = IconButton(symbol: "arrow.up.circle.fill", tip: "交给 AI", size: 28, pointSize: 18, target: self, action: #selector(aiSubmit))
+        go.tint = NSColor(srgbRed: 1, green: 0.8, blue: 0.3, alpha: 1)
+        var views: [NSView] = [aiField, mic, go, separator()]
+        for (i, p) in AIPresets.items.enumerated() where !p.1.isEmpty {
+            let b = NSButton(title: p.0, target: self, action: #selector(aiPreset(_:)))
+            b.tag = i
+            b.bezelStyle = .rounded
+            b.controlSize = .small
+            b.font = .systemFont(ofSize: 11)
+            b.appearance = NSAppearance(named: .darkAqua)
+            b.sizeToFit()
+            views.append(b)
+        }
+        layoutRow(views, in: optionsBar, height: 40, padding: 8, spacing: 4)
+        optionsBar.isHidden = false
+    }
+
+    @objc private func aiDictate() {
+        window?.makeFirstResponder(aiField)
+        NSApp.sendAction(Selector(("startDictation:")), to: nil, from: self)
+    }
+
+    @objc private func aiPreset(_ b: NSButton) {
+        startAI(prompt: AIPresets.items[b.tag].1)
+    }
+
+    @objc private func aiSubmit() {
+        let t = aiField.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
+        startAI(prompt: t.isEmpty ? AIPresets.items[0].1 : t + "。" + AIPresets.keep)
+    }
+
+    private func startAI(prompt: String) {
+        guard let (img, scale) = finish(effects: true) else { return }
+        AIWindow.open(img, scale: scale, prompt: prompt, autoRun: true)
+    }
+
+    /// 生成最终图片并关闭截图界面
+    private func finish(effects: Bool) -> (CGImage, CGFloat)? {
+        commitText()
+        guard let img = render(effects: effects) else { return nil }
+        saveLastRegion()
+        session?.end()
+        return (img, shot.scale)
+    }
+
+    private func saveLastRegion() {
+        if let s = selection { Prefs.lastRegion = (shot.displayID, s) }
+    }
+
+    // MARK: 输出图片
+
+    func render(effects: Bool) -> CGImage? {
+        guard let sel = selection, sel.width >= 1, sel.height >= 1 else { return nil }
+        let scale = shot.scale
+        let radius = effects ? min(corner, min(sel.width, sel.height) / 2) : 0
+        let shadow = effects && shadowOn
+        let ss = CGFloat(Prefs.shadowSize)
+        let pad: CGFloat = shadow ? ceil(ss * 1.6) : 0
+        let W = Int(((sel.width + pad * 2) * scale).rounded())
+        let H = Int(((sel.height + pad * 2) * scale).rounded())
+        let cs = shot.image.colorSpace ?? CGColorSpace(name: CGColorSpace.sRGB)!
+        guard let ctx = CGContext(data: nil, width: W, height: H, bitsPerComponent: 8, bytesPerRow: 0, space: cs,
+                                  bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
+        ctx.scaleBy(x: scale, y: scale)
+        let content = CGRect(x: pad, y: pad, width: sel.width, height: sel.height)
+        let clip = CGPath(roundedRect: content, cornerWidth: radius, cornerHeight: radius, transform: nil)
+        if shadow {
+            ctx.saveGState()
+            ctx.setShadow(offset: CGSize(width: 0, height: -ss * 0.25), blur: ss, color: Prefs.shadowColor.withAlphaComponent(0.45).cgColor)
+            ctx.addPath(clip)
+            ctx.setFillColor(NSColor.black.cgColor)
+            ctx.fillPath()
+            ctx.restoreGState()
+        }
+        ctx.addPath(clip)
+        ctx.clip()
+        ctx.translateBy(x: pad - sel.minX, y: pad - sel.minY)
+        ctx.interpolationQuality = .none
+        ctx.draw(shot.image, in: bounds)
+        ctx.interpolationQuality = .high
+        for a in annotations { a.draw(in: ctx, mosaic: mosaicImage, mosaicRect: bounds) }
+        return ctx.makeImage()
+    }
+
+    private func makeMosaic() -> CGImage? {
+        let ci = CIImage(cgImage: shot.image)
+        guard let f = CIFilter(name: "CIPixellate") else { return nil }
+        f.setValue(ci.clampedToExtent(), forKey: kCIInputImageKey)
+        f.setValue(max(8, 10 * shot.scale), forKey: kCIInputScaleKey)
+        f.setValue(CIVector(x: 0, y: 0), forKey: kCIInputCenterKey)
+        guard let out = f.outputImage?.cropped(to: ci.extent) else { return nil }
+        return CIContext().createCGImage(out, from: ci.extent)
+    }
+
+    // MARK: 绘制
+
+    private var activeRect: NSRect? {
+        switch phase {
+        case .creating(let start):
+            return NSRect(x: min(start.x, mouse.x), y: min(start.y, mouse.y), width: abs(mouse.x - start.x), height: abs(mouse.y - start.y))
+        case .idle, .pressing:
+            return passive ? nil : hoverRect
+        default:
+            return selection
+        }
+    }
+
+    static func dimmed(_ img: CGImage) -> CGImage? {
+        let cs = img.colorSpace ?? CGColorSpace(name: CGColorSpace.sRGB)!
+        guard let ctx = CGContext(data: nil, width: img.width, height: img.height, bitsPerComponent: 8, bytesPerRow: 0, space: cs,
+                                  bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue) else { return nil }
+        let r = CGRect(x: 0, y: 0, width: img.width, height: img.height)
+        ctx.draw(img, in: r)
+        ctx.setFillColor(NSColor(white: 0, alpha: 0.42).cgColor)
+        ctx.fill(r)
+        return ctx.makeImage()
+    }
+
+    /// 更新选区、边框、手柄、标注图层。都是小图层，不会整屏重画
+    private func refresh() {
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        defer { CATransaction.commit() }
+        let selectedLike: Bool = { if case .idle = phase { return false }; if case .pressing = phase { return false }; return true }()
+        if let r = activeRect, r.width > 0, r.height > 0 {
+            holeLayer.isHidden = false
+            holeLayer.frame = r
+            holeImage.frame = bounds.offsetBy(dx: -r.minX, dy: -r.minY)
+            holeLayer.cornerRadius = selectedLike ? min(corner, min(r.width, r.height) / 2) : 0
+            borderLayer.isHidden = false
+            borderLayer.lineWidth = selectedLike ? 1.5 : 3
+            borderLayer.path = CGPath(rect: r.insetBy(dx: selectedLike ? -0.75 : 1.5, dy: selectedLike ? -0.75 : 1.5), transform: nil)
+            var showHandles = false
+            if selectedLike, tool == .none, case .selected = phase { showHandles = true }
+            if showHandles {
+                let hp = CGMutablePath()
+                for p in handlePoints(r) { hp.addEllipse(in: CGRect(x: p.x - 4, y: p.y - 4, width: 8, height: 8)) }
+                handleLayer.path = hp
+            }
+            handleLayer.isHidden = !showHandles
+            if case .creating = phase {
+                sizeTagView.isHidden = false
+                let f = sizeTagFrame(r)
+                if sizeTagView.frame != f { sizeTagView.frame = f }
+                sizeTagView.needsDisplay = true
+            } else {
+                sizeTagView.isHidden = true
+            }
+        } else {
+            holeLayer.isHidden = true
+            borderLayer.isHidden = true
+            handleLayer.isHidden = true
+            sizeTagView.isHidden = true
+        }
+        if let sel = selection, !annotations.isEmpty {
+            annoView.isHidden = false
+            if annoView.frame != sel { annoView.frame = sel }
+            annoView.needsDisplay = true
+        } else {
+            annoView.isHidden = true
+        }
+    }
+
+    /// 放大镜、提示条的显示和位置（它们是独立小图层，不触发整屏重画）
+    private func updateAux() {
+        var showMag = false
+        if !passive && Prefs.magnifier {
+            switch phase {
+            case .idle, .creating, .resizing, .pressing: showMag = true
+            default: break
+            }
+        }
+        magView.isHidden = !showMag
+        if showMag {
+            let f = magnifierFrame(mouse).integral
+            if magView.frame != f { magView.frame = f }
+            magView.needsDisplay = true
+        }
+        var showHint = false
+        if !passive, selection == nil, case .idle = phase { showHint = true }
+        let hf = hintFrame()
+        if showHint && hf.contains(mouse) { showHint = false }
+        if hintView.frame != hf { hintView.frame = hf; hintView.needsDisplay = true }
+        hintView.isHidden = !showHint
+    }
+
+    private static let hintText = NSAttributedString(string: "拖动选区 · 单击选窗口 · Shift+点击选多个窗口 · C 复制颜色 · 双击⌥ 保存并打开 · Esc 退出",
+        attributes: [.font: NSFont.systemFont(ofSize: 13), .foregroundColor: NSColor(white: 1, alpha: 0.9)])
+
+    private func hintFrame() -> NSRect {
+        let size = OverlayView.hintText.size()
+        return NSRect(x: bounds.midX - size.width / 2 - 14, y: 40, width: size.width + 28, height: size.height + 12).integral
+    }
+
+    // MARK: 正在画的标注单独显示
+
+    private func showLive(_ a: Annotation) {
+        liveAnno = a
+        liveView.isHidden = false
+        refresh()   // 从标注图层里去掉它（之后由 liveView 单独画）
+        updateLive()
+    }
+
+    private func updateLive() {
+        guard let a = liveAnno else { return }
+        let f = dirtyBox(a).intersection(selection ?? bounds).integral
+        if liveView.frame != f { liveView.frame = f }
+        liveView.needsDisplay = true
+    }
+
+    private func endLive() {
+        guard let a = liveAnno else { return }
+        liveAnno = nil
+        liveView.isHidden = true
+        refresh()
+    }
+
+    private func sizeTagText(_ r: NSRect) -> NSAttributedString {
+        let s = "\(Int((r.width * shot.scale).rounded())) × \(Int((r.height * shot.scale).rounded()))"
+        return NSAttributedString(string: s, attributes: [.font: NSFont.monospacedDigitSystemFont(ofSize: 12, weight: .medium), .foregroundColor: NSColor.white])
+    }
+
+    private func sizeTagFrame(_ r: NSRect) -> NSRect {
+        let size = sizeTagText(r).size()
+        var p = NSPoint(x: r.minX, y: r.maxY + 6)
+        if p.y + size.height + 6 > bounds.height { p.y = r.maxY - size.height - 10 }
+        return NSRect(x: p.x, y: p.y, width: size.width + 12, height: size.height + 6).integral
+    }
+
+    private func drawSizeTag(_ ctx: CGContext) {
+        guard let r = activeRect else { return }
+        let attr = sizeTagText(r)
+        let bg = sizeTagView.frame
+        let p = bg.origin
+        NSColor(white: 0.1, alpha: 0.85).setFill()
+        NSBezierPath(roundedRect: bg, xRadius: 4, yRadius: 4).fill()
+        attr.draw(at: NSPoint(x: p.x + 6, y: p.y + 3))
+    }
+
+    private func drawHint(_ ctx: CGContext) {
+        let attr = OverlayView.hintText
+        let bg = hintFrame()
+        NSColor(white: 0.1, alpha: 0.75).setFill()
+        NSBezierPath(roundedRect: bg, xRadius: bg.height / 2, yRadius: bg.height / 2).fill()
+        attr.draw(at: NSPoint(x: bg.minX + 14, y: bg.minY + 6))
+    }
+
+    private func pixelPoint(_ p: NSPoint) -> (Int, Int) {
+        let s = shot.scale
+        let px = min(max(Int(p.x * s), 0), shot.image.width - 1)
+        let py = min(max(Int((bounds.height - p.y) * s), 0), shot.image.height - 1)
+        return (px, py)
+    }
+
+    private func colorAt(_ p: NSPoint) -> (r: Int, g: Int, b: Int)? {
+        let (px, py) = pixelPoint(p)
+        guard let one = shot.image.cropping(to: CGRect(x: px, y: py, width: 1, height: 1)) else { return nil }
+        var data = [UInt8](repeating: 0, count: 4)
+        guard let c = CGContext(data: &data, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4,
+                                space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
+        c.draw(one, in: CGRect(x: 0, y: 0, width: 1, height: 1))
+        return (Int(data[0]), Int(data[1]), Int(data[2]))
+    }
+
+    private func hex(_ c: (r: Int, g: Int, b: Int)) -> String { String(format: "#%02X%02X%02X", c.r, c.g, c.b) }
+
+    /// 放大镜所在位置（用于只重画这一小块）
+    private func magnifierFrame(_ m: NSPoint) -> NSRect {
+        let box: CGFloat = 120, infoH: CGFloat = 40
+        var origin = NSPoint(x: m.x + 22, y: m.y - 22 - box - infoH)
+        if origin.x + box > bounds.width { origin.x = m.x - 22 - box }
+        if origin.y < 0 { origin.y = m.y + 22 }
+        return NSRect(x: origin.x, y: origin.y, width: box, height: box + infoH).insetBy(dx: -12, dy: -12)
+    }
+
+    private func drawMagnifier(_ ctx: CGContext) {
+        let n = 15                     // 采样像素数
+        let cell: CGFloat = 8
+        let box = CGFloat(n) * cell    // 120
+        let infoH: CGFloat = 40
+        let origin = magnifierFrame(mouse).insetBy(dx: 12, dy: 12).origin
+        let (px, py) = pixelPoint(mouse)
+        let half = n / 2
+        let sx = min(max(px - half, 0), shot.image.width - n)
+        let sy = min(max(py - half, 0), shot.image.height - n)
+        guard let crop = shot.image.cropping(to: CGRect(x: sx, y: sy, width: n, height: n)) else { return }
+        let zoomRect = CGRect(x: origin.x, y: origin.y + infoH, width: box, height: box)
+
+        ctx.saveGState()
+        ctx.setShadow(offset: CGSize(width: 0, height: -2), blur: 6, color: NSColor(white: 0, alpha: 0.5).cgColor)
+        ctx.setFillColor(NSColor(white: 0.12, alpha: 0.95).cgColor)
+        ctx.fill(CGRect(x: origin.x, y: origin.y, width: box, height: box + infoH))
+        ctx.restoreGState()
+        ctx.interpolationQuality = .none
+        ctx.draw(crop, in: zoomRect)
+        // 十字线 + 中心像素框
+        let cx = zoomRect.minX + CGFloat(px - sx) * cell
+        let cy = zoomRect.maxY - CGFloat(py - sy + 1) * cell
+        ctx.setFillColor(NSColor(srgbRed: 0.1, green: 0.5, blue: 1, alpha: 0.35).cgColor)
+        ctx.fill(CGRect(x: zoomRect.minX, y: cy, width: box, height: cell))
+        ctx.fill(CGRect(x: cx, y: zoomRect.minY, width: cell, height: box))
+        ctx.setStrokeColor(NSColor.white.cgColor)
+        ctx.setLineWidth(1)
+        ctx.stroke(CGRect(x: cx, y: cy, width: cell, height: cell))
+        ctx.setStrokeColor(NSColor(white: 1, alpha: 0.8).cgColor)
+        ctx.stroke(zoomRect)
+
+        let c = colorAt(mouse) ?? (0, 0, 0)
+        let line1 = "\(Int(mouse.x)), \(Int(bounds.height - mouse.y))"
+        let line2 = "\(hex(c))  \(ColorNames.name(c.r, c.g, c.b))  RGB(\(c.r),\(c.g),\(c.b))"
+        let attrs: [NSAttributedString.Key: Any] = [.font: NSFont.monospacedDigitSystemFont(ofSize: 10, weight: .regular), .foregroundColor: NSColor.white]
+        NSAttributedString(string: line1, attributes: attrs).draw(at: NSPoint(x: origin.x + 6, y: origin.y + 22))
+        NSAttributedString(string: line2, attributes: attrs).draw(at: NSPoint(x: origin.x + 6, y: origin.y + 7))
+    }
+
+    // MARK: 选区辅助
+
+    private func handlePoints(_ r: NSRect) -> [NSPoint] {
+        [NSPoint(x: r.minX, y: r.minY), NSPoint(x: r.midX, y: r.minY), NSPoint(x: r.maxX, y: r.minY),
+         NSPoint(x: r.maxX, y: r.midY), NSPoint(x: r.maxX, y: r.maxY), NSPoint(x: r.midX, y: r.maxY),
+         NSPoint(x: r.minX, y: r.maxY), NSPoint(x: r.minX, y: r.midY)]
+    }
+
+    private func handleAt(_ p: NSPoint) -> Int? {
+        guard let s = selection else { return nil }
+        for (i, h) in handlePoints(s).enumerated() where abs(h.x - p.x) <= 7 && abs(h.y - p.y) <= 7 { return i }
+        return nil
+    }
+
+    private func resized(_ orig: NSRect, handle: Int, to p: NSPoint) -> NSRect {
+        var minX = orig.minX, maxX = orig.maxX, minY = orig.minY, maxY = orig.maxY
+        let q = NSPoint(x: min(max(p.x, 0), bounds.width), y: min(max(p.y, 0), bounds.height))
+        if [0, 6, 7].contains(handle) { minX = q.x }
+        if [2, 3, 4].contains(handle) { maxX = q.x }
+        if [0, 1, 2].contains(handle) { minY = q.y }
+        if [4, 5, 6].contains(handle) { maxY = q.y }
+        return NSRect(x: min(minX, maxX), y: min(minY, maxY), width: abs(maxX - minX), height: abs(maxY - minY))
+    }
+
+    private func updateHover() {
+        guard selection == nil, !passive else { hoverRect = nil; return }
+        hoverRect = windowRects.first { $0.contains(mouse) } ?? bounds
+    }
+
+    private func updateCursor() {
+        if passive { NSCursor.arrow.set(); return }
+        guard let s = selection, case .selected = phase else { NSCursor.crosshair.set(); return }
+        if tool == .none {
+            if let h = handleAt(mouse) {
+                ([1, 5].contains(h) ? NSCursor.resizeUpDown : [3, 7].contains(h) ? NSCursor.resizeLeftRight : NSCursor.crosshair).set()
+            } else if s.contains(mouse) {
+                NSCursor.openHand.set()
+            } else {
+                NSCursor.arrow.set()
+            }
+        } else if s.contains(mouse) {
+            if tool == .text {
+                (annotations.last { $0.tool == .text && $0.hitBox.contains(mouse) } != nil ? NSCursor.openHand : NSCursor.iBeam).set()
+            } else {
+                NSCursor.crosshair.set()
+            }
+        } else {
+            NSCursor.arrow.set()
+        }
+    }
+
+    // MARK: 鼠标
+
+    override func mouseMoved(with event: NSEvent) {
+        if passive, CaptureSession.current?.views.contains(where: { $0.selection != nil }) == false {
+            session?.focus(self)
+            window?.makeKeyAndOrderFront(nil)
+            window?.makeFirstResponder(self)
+        }
+        let oldMouse = mouse
+        let oldHover = hoverRect
+        mouse = convert(event.locationInWindow, from: nil)
+        updateHover()
+        updateCursor()
+        _ = oldMouse
+        // 只有悬停的窗口变了才整屏重画，放大镜是独立小图层
+        if hoverRect != oldHover { refresh() }
+        updateAux()
+    }
+
+    /// 标注变化时只重画它前后占的区域
+    private func dirtyBox(_ a: Annotation) -> NSRect {
+        let m: CGFloat = a.tool == .text ? a.fontSize * 0.6 + 10 : a.width * 2 + 16 + (a.sketch ? 24 : 0)
+        return a.hitBox.insetBy(dx: -m, dy: -m)
+    }
+
+    override func mouseDown(with event: NSEvent) {
+        let p = convert(event.locationInWindow, from: nil)
+        mouse = p
+        if passive {
+            guard CaptureSession.current?.views.contains(where: { $0.selection != nil }) == false else { return }
+            session?.focus(self)
+        }
+        window?.makeKeyAndOrderFront(nil)
+
+        switch phase {
+        case .idle:
+            if event.modifierFlags.contains(.shift) {
+                toggleMulti(at: p)
+                return
+            }
+            phase = .pressing(start: p)
+        case .selected:
+            guard let s = selection else { return }
+            if event.clickCount == 2 && s.contains(p) && tool == .none { doneAction(); return }
+            if tool == .none {
+                if let h = handleAt(p) {
+                    phase = .resizing(handle: h, orig: s)
+                    layoutControls()
+                } else if s.contains(p) {
+                    phase = .moving(last: p)
+                    NSCursor.closedHand.set()
+                    layoutControls()
+                } else if annotations.isEmpty {
+                    selection = nil
+                    phase = .creating(start: p)
+                    layoutControls()
+                }
+            } else if s.contains(p) {
+                beginAnnotation(at: p, event: event)
+            } else {
+                commitText()
+            }
+        default:
+            break
+        }
+        switch phase {
+        case .drawing, .draggingAnno: break
+        default: refresh()
+        }
+        updateAux()
+    }
+
+    /// 橡皮擦：碰到的标注整个擦掉（和 Excalidraw 一样按对象擦）
+    private func erase(at p: NSPoint) {
+        var changed = false
+        for i in annotations.indices.reversed() where annotations[i].hit(p, radius: 8) {
+            eraseBatch.append((annotations[i], i))
+            annotations.remove(at: i)
+            changed = true
+        }
+        if changed { refresh(); updateUndoButtons() }
+    }
+
+    override func mouseDragged(with event: NSEvent) {
+        let p = convert(event.locationInWindow, from: nil)
+        let clamped = NSPoint(x: min(max(p.x, 0), bounds.width), y: min(max(p.y, 0), bounds.height))
+        if case .erasing = phase { mouse = clamped; erase(at: clamped); updateAux(); return }
+        let oldMouse = mouse
+        mouse = clamped
+        var partial: NSRect?
+        switch phase {
+        case .pressing(let start):
+            if hypot(p.x - start.x, p.y - start.y) > 3 {
+                hoverRect = nil
+                phase = .creating(start: start)
+            }
+        case .creating:
+            break
+        case .moving(let last):
+            guard var s = selection else { break }
+            s.origin.x = min(max(s.origin.x + p.x - last.x, 0), bounds.width - s.width)
+            s.origin.y = min(max(s.origin.y + p.y - last.y, 0), bounds.height - s.height)
+            selection = s
+            phase = .moving(last: p)
+        case .resizing(let h, let orig):
+            selection = resized(orig, handle: h, to: p)
+        case .drawing(let a):
+            defer { updateLive(); partial = .zero }
+            let q = selection.map { NSPoint(x: min(max(p.x, $0.minX), $0.maxX), y: min(max(p.y, $0.minY), $0.maxY)) } ?? p
+            switch a.tool {
+            case .pen, .mosaic: a.points.append(q)
+            default:
+                var end = q
+                if event.modifierFlags.contains(.shift) { end = constrained(from: a.start, to: q, tool: a.tool) }
+                a.points = [a.start, end]
+            }
+        case .draggingAnno(let a, let last):
+            a.offset(by: CGVector(dx: p.x - last.x, dy: p.y - last.y))
+            phase = .draggingAnno(a, last: p)
+            if a === editAnno { syncEditor() } else { updateLive() }
+            partial = .zero
+        default:
+            break
+        }
+        _ = oldMouse
+        if partial == nil { refresh() }
+        updateAux()
+    }
+
+    override func mouseUp(with event: NSEvent) {
+        let p = convert(event.locationInWindow, from: nil)
+        if case .erasing = phase {
+            phase = .selected
+            if !eraseBatch.isEmpty {
+                // 记录擦完之后剩几个，用来判断撤销时最近一步是不是这次擦除
+                eraseLog.append((eraseBatch, annotations.count))
+                eraseBatch = []
+            }
+            updateUndoButtons()
+            return
+        }
+        switch phase {
+        case .pressing:
+            // 单击：选中鼠标下的窗口
+            selection = (hoverRect ?? bounds).intersection(bounds).integral
+            hoverRect = nil
+            enterSelected()
+        case .creating(let start):
+            let r = NSRect(x: min(start.x, mouse.x), y: min(start.y, mouse.y), width: abs(mouse.x - start.x), height: abs(mouse.y - start.y))
+            if r.width < 4 || r.height < 4 {
+                phase = .idle
+                updateHover()
+            } else {
+                selection = r.integral
+                enterSelected()
+            }
+        case .moving, .resizing:
+            if let s = selection { selection = s.integral }
+            if (selection?.width ?? 0) < 2 || (selection?.height ?? 0) < 2 {
+                selection = nil
+                phase = .idle
+            } else {
+                phase = .selected
+            }
+        case .drawing(let a):
+            phase = .selected
+            if [.rect, .ellipse, .arrow, .line, .diamond].contains(a.tool) {
+                if hypot(a.end.x - a.start.x, a.end.y - a.start.y) < 3 { annotations.removeAll { $0 === a } }
+            }
+            endLive()
+            updateUndoButtons()
+            updateCursor()
+            updateAux()
+            return
+        case .draggingAnno(let a, _):
+            phase = .selected
+            if a === editAnno { refocusEditor() } else { endLive() }
+            updateCursor()
+            updateAux()
+            return
+        default:
+            break
+        }
+        _ = p
+        layoutControls()
+        updateCursor()
+        refresh()
+        updateAux()
+    }
+
+    private func enterSelected() {
+        phase = .selected
+        switch session?.intent {
+        case .ocr?: ocrAction(); return
+        case .shell?: shellAction(); return
+        case .longShot?: longAction(); return
+        default: break
+        }
+        layoutControls()
+    }
+
+    override func rightMouseDown(with event: NSEvent) {
+        // 右键：有选区就重选，没有就退出
+        if selection != nil && editAnno == nil {
+            selection = nil
+            annotations.removeAll()
+            redoStack.removeAll()
+            eraseLog.removeAll()
+            phase = .idle
+            tool = .none
+            for (_, b) in toolButtons { b.isOn = false }
+            updateHover()
+            layoutControls()
+            refresh()
+            updateAux()
+        } else {
+            session?.end()
+        }
+    }
+
+    private func constrained(from s: NSPoint, to p: NSPoint, tool: Tool) -> NSPoint {
+        let dx = p.x - s.x, dy = p.y - s.y
+        if tool == .arrow || tool == .line {
+            // 按住 Shift 画箭头/直线：锁定 45° 方向
+            let angle = (atan2(dy, dx) / (.pi / 4)).rounded() * (.pi / 4)
+            let len = hypot(dx, dy)
+            return NSPoint(x: s.x + cos(angle) * len, y: s.y + sin(angle) * len)
+        }
+        let m = max(abs(dx), abs(dy))
+        return NSPoint(x: s.x + (dx < 0 ? -m : m), y: s.y + (dy < 0 ? -m : m))
+    }
+
+    // MARK: 标注
+
+    private func currentWidth() -> CGFloat {
+        switch tool {
+        case .mosaic: return Palette.mosaicWidths[sizeIndex]
+        case .number: return Palette.numberRadius[sizeIndex]
+        default: return Palette.lineWidths[sizeIndex]
+        }
+    }
+
+    private func beginAnnotation(at p: NSPoint, event: NSEvent) {
+        redoStack.removeAll()
+        if tool == .eraser {
+            commitText()
+            eraseBatch = []
+            phase = .erasing
+            erase(at: p)
+            return
+        }
+        // 点到已有的文字/序号：拖动它；双击文字：编辑
+        if let hit = annotations.last(where: { ($0.tool == .text || $0.tool == .number) && $0.hitBox.contains(p) }) {
+            if hit.tool == .text && event.clickCount == 2 && tool == .text {
+                commitText()
+                startEditing(hit)
+                return
+            }
+            if hit !== editAnno {
+                commitText()
+                showLive(hit)
+            }
+            phase = .draggingAnno(hit, last: p)
+            return
+        }
+        if editAnno != nil {
+            commitText()
+            return
+        }
+        let a = Annotation(tool: tool, color: Palette.colors[colorIndex], width: currentWidth())
+        switch tool {
+        case .text:
+            a.style = textStyle
+            a.fontIndex = textFont
+            a.fontSize = Palette.textSizes[textSizeIndex]
+            let pad = TextRender.padding(a.style, a.fontSize)
+            a.points = [NSPoint(x: p.x - pad, y: p.y + a.fontSize * 0.7 + pad)]
+            annotations.append(a)
+            startEditing(a)
+            updateUndoButtons()
+            return
+        case .number:
+            a.number = annotations.filter { $0.tool == .number }.count + 1
+            a.points = [p]
+            annotations.append(a)
+            refresh()
+            updateUndoButtons()
+            return
+        default:
+            a.points = [p, p]
+            if tool == .pen || tool == .mosaic { a.points = [p] }
+            a.sketch = Prefs.sketch && tool.sketchable
+            a.arrowHead = ArrowHead(rawValue: Prefs.arrowHead) ?? .solid
+            if [.rect, .ellipse, .diamond].contains(tool) { a.fill = Prefs.fill }
+            if tool.sketchable { a.opacity = CGFloat(Prefs.opacity) }
+        }
+        annotations.append(a)
+        phase = .drawing(a)
+        showLive(a)
+    }
+
+    private func startEditing(_ a: Annotation) {
+        editAnno = a
+        let f = NSTextField(frame: .zero)
+        f.isBordered = false
+        f.drawsBackground = false
+        f.focusRingType = .none
+        f.textColor = .clear
+        f.font = a.font
+        f.stringValue = a.text
+        f.delegate = self
+        f.cell?.wraps = false
+        f.cell?.isScrollable = false
+        f.usesSingleLineMode = false
+        showLive(a)
+        addSubview(f, positioned: .above, relativeTo: liveView)
+        editField = f
+        syncEditor()
+        refocusEditor()
+    }
+
+    private func syncEditor() {
+        guard let a = editAnno, let f = editField else { return }
+        let font = a.font
+        // 打字过程中别反复设字体，会打断输入法
+        if f.font?.fontName != font.fontName || f.font?.pointSize != font.pointSize { f.font = font }
+        let box = TextRender.box(a.text.isEmpty ? " " : a.text, font: font, style: a.style, topLeft: a.start)
+        let pad = TextRender.padding(a.style, a.fontSize)
+        let fr = NSRect(x: box.minX + pad - 2, y: box.minY + pad, width: max(box.width - pad * 2 + 40, 60), height: box.height - pad * 2 + 2)
+        if f.frame != fr { f.frame = fr }
+        updateLive()
+    }
+
+    private func refocusEditor() {
+        guard let f = editField else { return }
+        window?.makeFirstResponder(f)
+        if let ed = f.currentEditor() as? NSTextView {
+            NotificationCenter.default.removeObserver(self, name: NSTextView.didChangeSelectionNotification, object: nil)
+            NotificationCenter.default.addObserver(self, selector: #selector(editorChanged), name: NSTextView.didChangeSelectionNotification, object: ed)
+            ed.insertionPointColor = Palette.isLight(Palette.colors[colorIndex]) || textStyle == .label ? .white : Palette.colors[colorIndex]
+            if textStyle == .bold || textStyle == .whiteStroke { ed.insertionPointColor = .white }
+            ed.selectedTextAttributes = [.backgroundColor: NSColor(srgbRed: 0.1, green: 0.5, blue: 1, alpha: 0.35)]
+            ed.moveToEndOfDocument(nil)
+        }
+    }
+
+    func controlTextDidChange(_ obj: Notification) { editorChanged() }
+
+    /// 用字段编辑器里的内容（包含输入法还没上屏的拼音）实时显示
+    @objc private func editorChanged() {
+        guard let a = editAnno, let f = editField else { return }
+        let s = (f.currentEditor() as? NSTextView)?.string ?? f.stringValue
+        if s != a.text {
+            a.text = s
+            syncEditor()
+        }
+    }
+
+    func control(_ control: NSControl, textView: NSTextView, doCommandBy sel: Selector) -> Bool {
+        if sel == #selector(NSResponder.insertNewline(_:)) {
+            commitText()
+            return true
+        }
+        if sel == #selector(NSResponder.cancelOperation(_:)) {
+            commitText()
+            return true
+        }
+        return false
+    }
+
+    private func commitText() {
+        guard let a = editAnno else { return }
+        NotificationCenter.default.removeObserver(self, name: NSTextView.didChangeSelectionNotification, object: nil)
+        if let ed = editField?.currentEditor() as? NSTextView, ed.hasMarkedText() { ed.unmarkText() }
+        if let f = editField { a.text = f.stringValue }
+        editField?.removeFromSuperview()
+        editField = nil
+        editAnno = nil
+        if a.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            annotations.removeAll { $0 === a }
+        }
+        endLive()
+        updateUndoButtons()
+        window?.makeFirstResponder(self)
+    }
+
+    // MARK: 键盘
+
+    override func cancelOperation(_ sender: Any?) { session?.end() }
+
+    override func keyDown(with event: NSEvent) {
+        let cmd = event.modifierFlags.contains(.command)
+        let shift = event.modifierFlags.contains(.shift)
+        switch event.keyCode {
+        case 53: // Esc
+            session?.end()
+        case 36, 76: // 回车
+            if selection != nil { doneAction() } else if multiActive { multiDone() }
+        case 123, 124, 125, 126: // 方向键微调选区
+            guard var s = selection, case .selected = phase else { return }
+            let d: CGFloat = shift ? 10 : 1
+            switch event.keyCode {
+            case 123: s.origin.x -= d
+            case 124: s.origin.x += d
+            case 125: s.origin.y -= d
+            default: s.origin.y += d
+            }
+            s.origin.x = min(max(s.origin.x, 0), bounds.width - s.width)
+            s.origin.y = min(max(s.origin.y, 0), bounds.height - s.height)
+            selection = s
+            layoutControls()
+            refresh()
+        default:
+            let ch = event.charactersIgnoringModifiers?.lowercased() ?? ""
+            if cmd && ch == "z" { shift ? redo() : undo() }
+            else if cmd && ch == "c" { if selection != nil { doneAction() } }
+            else if cmd && ch == "s" { if selection != nil { saveAction() } }
+            else if !cmd && ch == "c" {
+                if let c = colorAt(mouse) {
+                    let text = ColorFormat.current.format(c.r, c.g, c.b)
+                    Output.copyText(text)
+                    Toast.show("已复制颜色 \(text)（\(ColorNames.name(c.r, c.g, c.b))）")
+                }
+            }
+        }
+    }
+}
