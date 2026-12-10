@@ -2,7 +2,7 @@
 
 <h1 align="center">100shot</h1>
 
-<p align="center">A free, open-source screenshot tool for Mac: scrolling capture, social-media style text, hand-drawn annotations, device frames, and one-sentence AI beautify</p>
+<p align="center">A completely free screenshot tool for Mac: TikTok / Xiaohongshu style text in one click, device frames, a blackboard to draw on, and one-sentence AI image editing</p>
 
 <p align="center"><a href="https://prompt2app.dev/en/apps/100shot/">Download</a> · <a href="https://prompt2app.dev/en/apps/100shot/">Website</a></p>
 
@@ -14,6 +14,12 @@
 
 > The app interface is currently in Chinese only.
 
+- **Completely free**: no subscription, no ads, no sign-up, fully open source
+- **TikTok / Xiaohongshu style text**: bold headlines, sticker labels, subtitles, calligraphy, handwriting — font, color and outline applied in one click
+- **Device frames**: MacBook, iPhone, iPad and browser frames with real proportions
+- **Blackboard**: freeze the screen and draw on it, or open a blank blackboard / whiteboard
+- **AI image editing**: say what you want (typing or voice) and AI restyles the screenshot
+
 ![100shot](docs/screenshots/cover.jpg)
 
 ## Download
@@ -24,6 +30,24 @@ Download from **[prompt2app.dev/apps/100shot](https://prompt2app.dev/en/apps/100
 - On first capture, allow **Screen Recording** in System Settings → Privacy & Security
 
 ## See it in action
+
+### TikTok / Xiaohongshu style text
+**Social-media ready in one click.** Bold headline, sticker label, subtitle, calligraphy, handwriting… font, color and style applied at once.
+
+![Text themes](docs/screenshots/text-themes.png)
+
+### Device frames
+**Dress it up in one click.** MacBook, iPhone, iPad, Mac window or browser frames with real device proportions and a transparent background.
+
+![Device frames](docs/screenshots/shells.jpg)
+
+### Blackboard
+**Draw while you explain.** Press ⌥B to freeze the screen and draw on it, or open a blank blackboard / whiteboard.
+
+![Screen whiteboard](docs/screenshots/blackboard.png)
+
+### AI image editing
+**Say it, and it's done.** Click AI Beautify after capturing and describe what you want — a nicer background, a cover image, sharper text, a device mockup. Bring your own Gemini API key (Settings).
 
 ### Scrolling capture
 **Longer, and longer still.** Select an area, hit Auto Scroll (or scroll yourself) and 100shot stitches the whole page into one seamless image — vertically or horizontally.
@@ -45,25 +69,10 @@ Download from **[prompt2app.dev/apps/100shot](https://prompt2app.dev/en/apps/100
 
 ![Hand-drawn annotations](docs/screenshots/sketch-web.jpg)
 
-### Text themes
-**Social-media ready in one click.** Bold headline, sticker label, subtitle, calligraphy, handwriting… font, color and style applied at once.
-
-![Text themes](docs/screenshots/text-themes.png)
-
 ### OCR
 **If you can see it, you can copy it.** Press ⌥O, select, and the text is on your clipboard — Chinese, English, Japanese and Korean, fully offline.
 
 ![OCR](docs/screenshots/ocr.jpg)
-
-### Device frames
-**Dress it up in one click.** MacBook, iPhone, iPad, Mac window or browser frames with real device proportions and a transparent background.
-
-![Device frames](docs/screenshots/shells.jpg)
-
-### Screen whiteboard
-**Draw while you explain.** Press ⌥B to freeze the screen and draw on it, or open a blank blackboard / whiteboard.
-
-![Screen whiteboard](docs/screenshots/blackboard.png)
 
 ## Features
 
