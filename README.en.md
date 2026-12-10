@@ -17,7 +17,7 @@
 - **Completely free**: no subscription, no ads, no sign-up, fully open source
 - **TikTok / Xiaohongshu style text**: bold headlines, sticker labels, subtitles, calligraphy, handwriting — font, color and outline applied in one click
 - **Device frames**: MacBook, iPhone, iPad and browser frames with real proportions
-- **Blackboard**: freeze the screen and draw on it, or open a blank blackboard / whiteboard
+- **Blackboard**: an Excalidraw-like hand-drawn canvas for flowcharts, arrows and lines; or freeze the screen and draw on it
 - **AI image editing**: say what you want (typing or voice) and AI restyles the screenshot
 
 ![100shot](docs/screenshots/cover.jpg)
@@ -64,8 +64,12 @@ Download from **[prompt2app.dev/apps/100shot](https://prompt2app.dev/en/apps/100
 
 ![Redact](docs/screenshots/mosaic.jpg)
 
-### Hand-drawn annotations
-**Like circling it on paper.** Boxes, ellipses, arrows and the pen can all switch to a sketchy style, with highlighter and fills.
+### Hand-drawn style: an Excalidraw-like canvas
+**Like drawing on paper.** Boxes, diamonds, ellipses, lines, arrows and the pen can all switch to a sketchy style; arrows come in 6 heads (solid, open, triangle, dot, double, none); shapes can be filled and faded. Draw flowcharts and diagrams on a blank whiteboard, Excalidraw-style.
+
+![Hand-drawn canvas](docs/screenshots/sketch-board.jpg)
+
+On screenshots, it looks like circling things on paper:
 
 ![Hand-drawn annotations](docs/screenshots/sketch-web.jpg)
 
