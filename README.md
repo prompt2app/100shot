@@ -4,18 +4,42 @@
 
 <p align="center">免费开源的 Mac 截图工具：长截图、自媒体风格文字、手绘标注、带壳截图、AI 一句话美化</p>
 
+<p align="center"><a href="https://prompt2app.cn/apps/100shot/">下载 Download</a> · <a href="https://prompt2app.cn/apps/100shot/">介绍页</a> · <a href="https://gitee.com/prompt2app/100shot">Gitee</a></p>
+
 <p align="center">简体中文 | <a href="README.en.md">English</a></p>
 
 ---
 
 截图软件好用的功能大多要收费，自带的长截图又常常拼不上，文字标注也不好看。百截把这些都做成免费的，代码全部开源。
 
+> ✨ 本项目通过 **[Prompt2App](https://prompt2app.cn)** 在线生成：一句话描述想要的软件，AI 自动写出完整工程并打包。想要类似的软件？[一句话生成一个 →](https://prompt2app.cn/create)
+> <br/>
+> Generated online with **[Prompt2App](https://prompt2app.dev)** — describe the app you want in one sentence and AI builds it.
+
 ## 下载
 
-到 [Releases](https://github.com/prompt2app/100shot/releases) 下载最新的 `100shot-版本号.zip`，解压后把「百截」拖进「应用程序」。
+到官网下载：**[prompt2app.cn/apps/100shot](https://prompt2app.cn/apps/100shot/)**（[直接下载 100shot-0.1.0.zip](https://prompt2app.cn/downloads/100shot-0.1.0.zip)），解压后把「百截」拖进「应用程序」。也可以在 [GitHub Releases](https://github.com/prompt2app/100shot/releases) 下载。
 
 - 支持 macOS 14 及以上，Apple 芯片和 Intel 都能用
 - 第一次截图时按提示打开「屏幕录制」权限（系统设置 → 隐私与安全性 → 屏幕与系统录音）
+
+## 截图
+
+**手绘风格标注**：方框、菱形、椭圆、箭头、画笔都能画成手绘风，可以填充底色
+
+![手绘风格标注](docs/screenshots/sketch.png)
+
+**屏幕画板 / 黑板**：按 ⌥B 定住屏幕直接写画，或打开空白黑板、白板
+
+![黑板随手画](docs/screenshots/blackboard.png)
+
+**文字主题**：一键套用字体、样式、颜色和字号，做自媒体配图不用再调半天
+
+![文字主题](docs/screenshots/text-themes.png)
+
+**带壳截图**：iPhone、iPad、MacBook、Mac 窗口、浏览器外壳，背景默认透明，也可以选渐变色
+
+<p><img src="docs/screenshots/shell-iphone.png" width="32%" alt="iPhone 外壳"> <img src="docs/screenshots/shell-mac.png" width="64%" alt="Mac 窗口外壳"></p>
 
 ## 功能
 

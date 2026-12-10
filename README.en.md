@@ -4,18 +4,32 @@
 
 <p align="center">A free, open-source screenshot tool for Mac: scrolling capture, social-media style text, hand-drawn annotations, device frames, and one-sentence AI beautify</p>
 
+<p align="center"><a href="https://prompt2app.dev/en/apps/100shot/">Download</a> · <a href="https://prompt2app.dev/en/apps/100shot/">Website</a></p>
+
 <p align="center"><a href="README.md">简体中文</a> | English</p>
 
 ---
+
+> Generated online with **[Prompt2App](https://prompt2app.dev)** — describe the app you want in one sentence and AI builds it.
 
 > The app interface is currently in Chinese only.
 
 ## Download
 
-Get the latest `100shot-<version>.zip` from [Releases](https://github.com/prompt2app/100shot/releases), unzip it and drag the app into Applications.
+Download from **[prompt2app.dev/apps/100shot](https://prompt2app.dev/en/apps/100shot/)** ([direct link](https://prompt2app.dev/downloads/100shot-0.1.0.zip)), unzip it and drag the app into Applications. Also available on [GitHub Releases](https://github.com/prompt2app/100shot/releases).
 
 - macOS 14 or later, Apple silicon and Intel
 - On first capture, allow **Screen Recording** in System Settings → Privacy & Security
+
+## Screenshots
+
+![Hand-drawn annotations](docs/screenshots/sketch.png)
+
+![Blackboard](docs/screenshots/blackboard.png)
+
+![Text themes](docs/screenshots/text-themes.png)
+
+<p><img src="docs/screenshots/shell-iphone.png" width="32%" alt="iPhone frame"> <img src="docs/screenshots/shell-mac.png" width="64%" alt="Mac window frame"></p>
 
 ## Features
 
