@@ -68,6 +68,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         case "shell": return { CaptureSession.start(intent: .shell) }
         case "long": return { CaptureSession.start(intent: .longShot) }
         case "ocr": return { CaptureSession.start(intent: .ocr) }
+        case "translate": return { CaptureSession.start(intent: .translate) }
         case "board": return { CaptureSession.startBoard(.screen) }
         default: return {}
         }
@@ -143,7 +144,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let sels: [String: Selector] = [
             "capture": #selector(capture), "last": #selector(captureLast), "fixed": #selector(captureFixed),
             "window": #selector(captureWindow), "delay": #selector(captureDelayed), "shell": #selector(captureShell),
-            "long": #selector(captureLong), "ocr": #selector(captureOCR), "board": #selector(screenBoard),
+            "long": #selector(captureLong), "ocr": #selector(captureOCR), "translate": #selector(captureTranslate), "board": #selector(screenBoard),
         ]
         for def in HotKeys.all {
             let title = def.id == "long" ? "长截图（滚动截图）" : def.title
@@ -184,6 +185,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { CaptureSession.startEditing(image: img) }
     }
 
+    @objc private func captureTranslate() { DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { CaptureSession.start(intent: .translate) } }
     @objc private func captureOCR() { DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { CaptureSession.start(intent: .ocr) } }
 
     private func delayedCapture() {

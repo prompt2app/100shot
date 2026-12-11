@@ -1,6 +1,168 @@
 import Cocoa
 
-/// AI 美化：把截图发给 Gemini 图片模型（Nano Banana），按要求重新出图
+/// AI 美化支持的接口（都用用户自己的 Key）
+enum AIProvider: String, CaseIterable {
+    case gemini, qwen, doubao, openai
+
+    var title: String {
+        switch self {
+        case .gemini: return "Gemini（Nano Banana）"
+        case .qwen: return "阿里云百炼（通义千问图像）"
+        case .doubao: return "豆包（火山方舟 Seedream）"
+        case .openai: return "OpenAI 兼容（gpt-image / 中转站）"
+        }
+    }
+    var defaultBase: String {
+        switch self {
+        case .gemini: return "https://generativelanguage.googleapis.com"
+        case .qwen: return "https://dashscope.aliyuncs.com/api/v1"
+        case .doubao: return "https://ark.cn-beijing.volces.com/api/v3"
+        case .openai: return "https://api.openai.com/v1"
+        }
+    }
+    var defaultModel: String {
+        switch self {
+        case .gemini: return "gemini-3.1-flash-image"
+        case .qwen: return "qwen-image-3.0"
+        case .doubao: return "doubao-seedream-4-0-250828"
+        case .openai: return "gpt-image-1"
+        }
+    }
+    var keyHint: String {
+        switch self {
+        case .gemini: return "AIza…（在 Google AI Studio 申请）"
+        case .qwen: return "sk-…（在阿里云百炼控制台申请）"
+        case .doubao: return "在火山方舟控制台「API Key 管理」申请"
+        case .openai: return "sk-…（OpenAI 或中转站的 Key）"
+        }
+    }
+}
+
+/// 按设置里选的接口改图，返回图片数据
+enum AIClient {
+    typealias APIError = GeminiClient.APIError
+
+    static func edit(png: Data, prompt: String, width: Int, height: Int) async throws -> Data {
+        let key = Prefs.aiKey.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !key.isEmpty else { throw APIError(message: "请先填写 API Key") }
+        var base = Prefs.aiBaseURL.trimmingCharacters(in: .whitespacesAndNewlines)
+        while base.hasSuffix("/") { base.removeLast() }
+        let model = Prefs.aiModel.trimmingCharacters(in: .whitespacesAndNewlines)
+        switch Prefs.aiProvider {
+        case .gemini:
+            return try await GeminiClient.edit(png: png, prompt: prompt, aspect: GeminiClient.closestAspect(width: width, height: height))
+        case .qwen:
+            // 通义千问图像编辑：输入图边长 384～3072
+            let img = limit(png, maxSide: 3072)
+            let body: [String: Any] = [
+                "model": model,
+                "input": ["messages": [["role": "user", "content": [
+                    ["image": "data:image/png;base64,\(img.base64EncodedString())"],
+                    ["text": prompt],
+                ]]]],
+                "parameters": ["n": 1, "watermark": false, "prompt_extend": false],
+            ]
+            let json = try await post("\(base)/services/aigc/multimodal-generation/generation", key: key, body: body)
+            let content = (((json["output"] as? [String: Any])?["choices"] as? [[String: Any]])?.first?["message"] as? [String: Any])?["content"] as? [[String: Any]] ?? []
+            if let u = content.compactMap({ $0["image"] as? String }).first { return try await download(u) }
+            throw APIError(message: "模型没有返回图片")
+        case .doubao:
+            let img = limit(png, maxSide: 4096)
+            let body: [String: Any] = [
+                "model": model,
+                "prompt": prompt,
+                "image": "data:image/png;base64,\(img.base64EncodedString())",
+                "size": seedreamSize(width: width, height: height),
+                "response_format": "b64_json",
+                "sequential_image_generation": "disabled",
+                "watermark": false,
+            ]
+            return try await imageFromData(post("\(base)/images/generations", key: key, body: body))
+        case .openai:
+            let img = limit(png, maxSide: 2048)
+            let url = base.hasSuffix("/v1") ? "\(base)/images/edits" : "\(base)/v1/images/edits"
+            let boundary = "100shot-\(UUID().uuidString)"
+            var form = Data()
+            func field(_ name: String, _ value: String) {
+                form.append("--\(boundary)\r\nContent-Disposition: form-data; name=\"\(name)\"\r\n\r\n\(value)\r\n".data(using: .utf8)!)
+            }
+            field("model", model)
+            field("prompt", prompt)
+            field("n", "1")
+            form.append("--\(boundary)\r\nContent-Disposition: form-data; name=\"image\"; filename=\"screenshot.png\"\r\nContent-Type: image/png\r\n\r\n".data(using: .utf8)!)
+            form.append(img)
+            form.append("\r\n--\(boundary)--\r\n".data(using: .utf8)!)
+            var req = try request(url, key: key)
+            req.setValue("multipart/form-data; boundary=\(boundary)", forHTTPHeaderField: "Content-Type")
+            req.httpBody = form
+            return try await imageFromData(send(req))
+        }
+    }
+
+    /// Seedream 要给具体宽高：按原图比例，约 2048×2048 的像素量
+    static func seedreamSize(width: Int, height: Int) -> String {
+        let r = min(16, max(1.0 / 16, Double(width) / Double(max(height, 1))))
+        let area = 2048.0 * 2048.0
+        var w = (area * r).squareRoot(), h = w / r
+        let k = min(1, 4096 / max(w, h)); w *= k; h *= k
+        return "\(Int(w / 8) * 8)x\(Int(h / 8) * 8)"
+    }
+
+    private static func request(_ url: String, key: String) throws -> URLRequest {
+        guard let u = URL(string: url) else { throw APIError(message: "接口地址不正确") }
+        var req = URLRequest(url: u, timeoutInterval: 240)
+        req.httpMethod = "POST"
+        req.setValue("Bearer \(key)", forHTTPHeaderField: "Authorization")
+        return req
+    }
+
+    private static func post(_ url: String, key: String, body: [String: Any]) async throws -> [String: Any] {
+        var req = try request(url, key: key)
+        req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        req.httpBody = try JSONSerialization.data(withJSONObject: body)
+        return try await send(req)
+    }
+
+    private static func send(_ req: URLRequest) async throws -> [String: Any] {
+        let (data, resp) = try await URLSession.shared.data(for: req)
+        let json = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
+        let err = ((json?["error"] as? [String: Any])?["message"] as? String) ?? (json?["message"] as? String)
+        if let http = resp as? HTTPURLResponse, http.statusCode >= 300 {
+            throw APIError(message: "接口返回 \(http.statusCode)：\(err ?? String(data: data.prefix(300), encoding: .utf8) ?? "")")
+        }
+        guard let json else { throw APIError(message: "接口返回的内容看不懂：\(String(data: data.prefix(200), encoding: .utf8) ?? "")") }
+        if let err, json["data"] == nil, json["output"] == nil { throw APIError(message: err) }
+        return json
+    }
+
+    /// OpenAI 格式的返回：data[0].b64_json 或 data[0].url
+    private static func imageFromData(_ json: [String: Any]) async throws -> Data {
+        let first = (json["data"] as? [[String: Any]])?.first
+        if let b64 = first?["b64_json"] as? String, let d = Data(base64Encoded: b64) { return d }
+        if let u = first?["url"] as? String { return try await download(u) }
+        throw APIError(message: "模型没有返回图片")
+    }
+
+    private static func download(_ s: String) async throws -> Data {
+        guard let u = URL(string: s) else { throw APIError(message: "返回的图片地址不正确") }
+        let (data, _) = try await URLSession.shared.data(from: u)
+        return data
+    }
+
+    /// 太大的图先缩小（各家对输入图尺寸有上限）
+    static func limit(_ png: Data, maxSide: Int) -> Data {
+        guard let rep = NSBitmapImageRep(data: png), let cg = rep.cgImage, max(cg.width, cg.height) > maxSide else { return png }
+        let k = Double(maxSide) / Double(max(cg.width, cg.height))
+        let w = Int(Double(cg.width) * k), h = Int(Double(cg.height) * k)
+        guard let ctx = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return png }
+        ctx.interpolationQuality = .high
+        ctx.draw(cg, in: CGRect(x: 0, y: 0, width: w, height: h))
+        guard let small = ctx.makeImage() else { return png }
+        return NSBitmapImageRep(cgImage: small).representation(using: .png, properties: [:]) ?? png
+    }
+}
+
+/// Gemini 图片模型（Nano Banana）
 enum GeminiClient {
     struct APIError: LocalizedError {
         let message: String
@@ -19,7 +181,7 @@ enum GeminiClient {
 
     static func edit(png: Data, prompt: String, aspect: String) async throws -> Data {
         let key = Prefs.aiKey.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !key.isEmpty else { throw APIError(message: "请先在下方填写 API Key") }
+        guard !key.isEmpty else { throw APIError(message: "请先填写 API Key") }
         var base = Prefs.aiBaseURL.trimmingCharacters(in: .whitespacesAndNewlines)
         while base.hasSuffix("/") { base.removeLast() }
         guard let url = URL(string: "\(base)/v1beta/models/\(Prefs.aiModel):generateContent") else {
@@ -69,13 +231,150 @@ enum GeminiClient {
 
 enum AIPresets {
     static let keep = "截图里的所有文字、数字和界面内容必须原样保留，一个字都不能改、不能增删、不能模糊变形。"
+    /// 名称 + 显示给用户的要求（发给 AI 时再自动补上 keep，界面上不显示这段长话）
     static let items: [(String, String)] = [
-        ("精美背景", "把这张截图做成适合发朋友圈、公众号、小红书的精美配图：放在柔和高级的渐变背景上，截图本身加圆角和柔和阴影，四周留出均匀边距，整体干净现代。" + keep),
-        ("做成封面", "以这张截图为主体，设计一张吸引眼球的自媒体封面图：醒目的背景、适度的装饰元素，截图作为画面焦点放大展示，风格现代、有质感。" + keep),
-        ("更清晰", "把这张截图处理得更清晰锐利、色彩更干净通透，去掉噪点、模糊和压缩痕迹，布局保持不变。" + keep),
-        ("设备展示", "把这张截图放进一台精致的笔记本电脑或手机屏幕里（按截图比例选合适的设备），做成产品展示图，背景简洁有氛围感。" + keep),
-        ("自定义", ""),
+        ("精美背景", "放在柔和高级的渐变背景上，截图加圆角和柔和阴影，四周留出均匀边距，适合发朋友圈、公众号、小红书。"),
+        ("做成封面", "以截图为主体做一张吸引眼球的自媒体封面：醒目的背景、适度的装饰，截图放大作为画面焦点，风格现代有质感。"),
+        ("更清晰", "处理得更清晰锐利、色彩更干净通透，去掉噪点、模糊和压缩痕迹，布局保持不变。"),
+        ("设备展示", "放进一台精致的笔记本电脑或手机屏幕里（按截图比例选设备），做成产品展示图，背景简洁有氛围感。"),
     ]
+    static func display(_ p: String) -> String {
+        // 去掉自动补的那段「原样保留」，界面上只显示要求本身
+        p.replacingOccurrences(of: keep, with: "").trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+    static func full(_ p: String) -> String { p.contains(keep) ? p : p + (p.hasSuffix("。") ? "" : "。") + keep }
+}
+
+// MARK: - 百截风格的小控件（炭灰深色，和截图工具栏一致）
+
+private enum AIStyle {
+    static let bg = NSColor(srgbRed: 0.11, green: 0.11, blue: 0.12, alpha: 1)
+    static let panel = NSColor(white: 1, alpha: 0.06)
+    static let line = NSColor(white: 1, alpha: 0.10)
+    static let text = NSColor(white: 1, alpha: 0.92)
+    static let dim = NSColor(white: 1, alpha: 0.55)
+    static let accent = NSColor(srgbRed: 0.10, green: 0.50, blue: 1.00, alpha: 1)
+}
+
+/// 胶囊按钮：普通 / 选中（白底黑字）/ 主按钮（蓝底）
+private final class AIChip: NSButton {
+    enum Kind { case normal, primary }
+    let kind: Kind
+    var on = false { didSet { needsDisplay = true } }
+    private var hover = false
+    var icon: String? { didSet { needsDisplay = true } }
+    var text: String { didSet { needsDisplay = true } }
+    var radius: CGFloat = 0
+    var fontSize: CGFloat = 13
+
+    init(_ text: String, icon: String? = nil, kind: Kind = .normal, target: AnyObject?, action: Selector) {
+        self.text = text; self.icon = icon; self.kind = kind
+        super.init(frame: .zero)
+        isBordered = false; title = ""; self.target = target; self.action = action
+    }
+    required init?(coder: NSCoder) { fatalError() }
+
+    override func updateTrackingAreas() {
+        trackingAreas.forEach(removeTrackingArea)
+        addTrackingArea(NSTrackingArea(rect: bounds, options: [.mouseEnteredAndExited, .activeAlways], owner: self))
+    }
+    override func mouseEntered(with event: NSEvent) { hover = true; needsDisplay = true }
+    override func mouseExited(with event: NSEvent) { hover = false; needsDisplay = true }
+    override func resetCursorRects() { addCursorRect(bounds, cursor: .pointingHand) }
+
+    func fit(height: CGFloat) {
+        let w = attributed().size().width + (icon == nil ? 0 : fontSize + 6) + 28
+        setFrameSize(NSSize(width: ceil(w), height: height))
+    }
+
+    private var fg: NSColor {
+        if !isEnabled { return AIStyle.dim.withAlphaComponent(0.35) }
+        if kind == .primary { return .white }
+        return on ? NSColor(white: 0.08, alpha: 1) : AIStyle.text
+    }
+    private func attributed() -> NSAttributedString {
+        NSAttributedString(string: text, attributes: [.font: NSFont.systemFont(ofSize: fontSize, weight: kind == .primary ? .semibold : .medium), .foregroundColor: fg])
+    }
+
+    override func draw(_ dirtyRect: NSRect) {
+        let r = radius > 0 ? radius : bounds.height / 2
+        let bgc: NSColor
+        switch kind {
+        case .primary: bgc = isEnabled ? AIStyle.accent.blended(withFraction: hover ? 0.12 : 0, of: .white)! : AIStyle.accent.withAlphaComponent(0.35)
+        case .normal: bgc = on ? NSColor(white: 0.95, alpha: 1) : NSColor(white: 1, alpha: hover && isEnabled ? 0.14 : 0.08)
+        }
+        bgc.setFill()
+        NSBezierPath(roundedRect: bounds, xRadius: r, yRadius: r).fill()
+        let t = attributed()
+        let ts = t.size()
+        var w = ts.width
+        var img: NSImage?
+        if let icon, let sym = NSImage(systemSymbolName: icon, accessibilityDescription: nil)?
+            .withSymbolConfiguration(.init(pointSize: fontSize, weight: .semibold)) {
+            let tinted = NSImage(size: sym.size, flipped: false) { rect in
+                sym.draw(in: rect); self.fg.set(); rect.fill(using: .sourceAtop); return true
+            }
+            img = tinted
+            w += sym.size.width + (text.isEmpty ? 0 : 6)
+        }
+        var x = (bounds.width - w) / 2
+        if let img {
+            img.draw(in: NSRect(x: x, y: (bounds.height - img.size.height) / 2, width: img.size.width, height: img.size.height))
+            x += img.size.width + (text.isEmpty ? 0 : 6)
+        }
+        t.draw(at: NSPoint(x: x, y: (bounds.height - ts.height) / 2))
+    }
+}
+
+/// 放图片的「舞台」：比窗口稍亮的底 + 淡点阵，图片加细亮边和阴影，深色截图也能看清边界
+private final class ImageStage: NSView {
+    var image: NSImage? { didSet { needsDisplay = true } }
+    var busy = false { didSet { needsDisplay = true } }
+    override var isFlipped: Bool { false }
+
+    override func draw(_ dirtyRect: NSRect) {
+        let path = NSBezierPath(roundedRect: bounds, xRadius: 14, yRadius: 14)
+        NSColor(white: 0.2, alpha: 1).setFill()
+        path.fill()
+        NSGraphicsContext.saveGraphicsState()
+        path.addClip()
+        NSColor(white: 1, alpha: 0.06).setFill()
+        var y: CGFloat = 8
+        while y < bounds.height { var x: CGFloat = 8; while x < bounds.width { NSRect(x: x, y: y, width: 1.6, height: 1.6).fill(); x += 16 }; y += 16 }
+        NSGraphicsContext.restoreGraphicsState()
+
+        guard let image else { return }
+        // 顶部留出「原图/效果」「复制/保存」按钮那一排的位置，按钮不压在图上
+        let area = NSRect(x: 28, y: 24, width: bounds.width - 56, height: bounds.height - 24 - 64)
+        let k = min(1, area.width / image.size.width, area.height / image.size.height)
+        let size = NSSize(width: image.size.width * k, height: image.size.height * k)
+        let r = NSRect(x: area.midX - size.width / 2, y: area.midY - size.height / 2, width: size.width, height: size.height).integral
+        NSGraphicsContext.saveGraphicsState()
+        let sh = NSShadow()
+        sh.shadowColor = NSColor(white: 0, alpha: 0.55)
+        sh.shadowBlurRadius = 18
+        sh.shadowOffset = NSSize(width: 0, height: -6)
+        sh.set()
+        NSColor.black.setFill()
+        NSBezierPath(roundedRect: r, xRadius: 6, yRadius: 6).fill()
+        NSGraphicsContext.restoreGraphicsState()
+        NSGraphicsContext.saveGraphicsState()
+        NSBezierPath(roundedRect: r, xRadius: 6, yRadius: 6).addClip()
+        image.draw(in: r)
+        if busy { NSColor(white: 0, alpha: 0.45).setFill(); r.fill() }
+        NSGraphicsContext.restoreGraphicsState()
+        NSColor(white: 1, alpha: 0.22).setStroke()
+        let b = NSBezierPath(roundedRect: r.insetBy(dx: 0.5, dy: 0.5), xRadius: 6, yRadius: 6)
+        b.lineWidth = 1
+        b.stroke()
+    }
+}
+
+private func roundedBox(_ v: NSView, radius: CGFloat = 12, fill: NSColor = AIStyle.panel, border: Bool = true) {
+    v.wantsLayer = true
+    v.layer?.backgroundColor = fill.cgColor
+    v.layer?.cornerRadius = radius
+    if border { v.layer?.borderColor = AIStyle.line.cgColor; v.layer?.borderWidth = 1 }
 }
 
 final class AIWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate, NSTextViewDelegate {
@@ -84,20 +383,20 @@ final class AIWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate, NSTextVie
     private let source: CGImage
     private let scale: CGFloat
     private var result: CGImage?
-    private let beforeView = NSImageView()
-    private let afterView = NSImageView()
+    private let imageBox = ImageStage()
+    private let busyCard = NSView()
+    private var compare: [AIChip] = []         // 原图 / 效果
+    private var actions: [AIChip] = []         // 复制 / 保存 / 贴到屏幕
     fileprivate let promptView = NSTextView()
-    fileprivate let presetControl: NSSegmentedControl
-    private let runButton = NSButton(title: "开始美化", target: nil, action: nil)
+    private var presets: [AIChip] = []
+    private var runButton: AIChip!
     private let spinner = NSProgressIndicator()
     private let status = NSTextField(labelWithString: "")
-    private var resultButtons: [NSButton] = []
     private let keyField = NSSecureTextField()
-    private var configBox: NSBox!
-    private var promptScroll: NSScrollView!
-    private var configToggle: NSButton!
     private let baseField = NSTextField()
     private let modelField = NSTextField()
+    private let providerPop = NSPopUpButton(frame: .zero, pullsDown: false)
+    private var configPanel: NSView!
     private var task: Task<Void, Never>?
 
     static func open(_ img: CGImage, scale: CGFloat, prompt: String? = nil, autoRun: Bool = false) {
@@ -105,10 +404,7 @@ final class AIWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate, NSTextVie
         open.append(w)
         NSApp.activate(ignoringOtherApps: true)
         w.makeKeyAndOrderFront(nil)
-        if let prompt {
-            w.promptView.string = prompt
-            w.presetControl.selectedSegment = AIPresets.items.firstIndex { $0.1 == prompt } ?? AIPresets.items.count - 1
-        }
+        if let prompt { w.setPrompt(AIPresets.display(prompt)) }
         if autoRun && !Prefs.aiKey.isEmpty {
             w.run()
         } else {
@@ -119,168 +415,241 @@ final class AIWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate, NSTextVie
     private init(_ img: CGImage, scale: CGFloat) {
         source = img
         self.scale = scale
-        presetControl = NSSegmentedControl(labels: AIPresets.items.map(\.0), trackingMode: .selectOne, target: nil, action: nil)
-        let W: CGFloat = 960, H: CGFloat = 640
-        super.init(contentRect: NSRect(x: 0, y: 0, width: W, height: H), styleMask: [.titled, .closable, .resizable, .miniaturizable], backing: .buffered, defer: false)
+        let W: CGFloat = 920, H: CGFloat = 660
+        super.init(contentRect: NSRect(x: 0, y: 0, width: W, height: H), styleMask: [.titled, .closable, .resizable, .miniaturizable, .fullSizeContentView], backing: .buffered, defer: false)
         title = "AI 美化"
+        titlebarAppearsTransparent = true
+        appearance = NSAppearance(named: .darkAqua)
+        backgroundColor = AIStyle.bg
         isReleasedWhenClosed = false
         delegate = self
-        minSize = NSSize(width: 760, height: 560)
+        minSize = NSSize(width: 720, height: 540)
         center()
 
         let root = NSView(frame: NSRect(x: 0, y: 0, width: W, height: H))
+        let pad: CGFloat = 18
 
-        // 上面：原图 / 结果
-        let imgTop: CGFloat = H - 12, imgBottom: CGFloat = 250
-        let half = (W - 36) / 2
-        for (i, (v, label)) in [(beforeView, "原图"), (afterView, "美化后")].enumerated() {
-            let x = 12 + CGFloat(i) * (half + 12)
-            let l = NSTextField(labelWithString: label)
-            l.font = .systemFont(ofSize: 12, weight: .semibold)
-            l.textColor = .secondaryLabelColor
-            l.frame = NSRect(x: x, y: imgTop - 18, width: 200, height: 16)
-            l.autoresizingMask = i == 0 ? [.minYMargin] : [.minYMargin, .minXMargin]
-            root.addSubview(l)
-            v.frame = NSRect(x: x, y: imgBottom, width: half, height: imgTop - 24 - imgBottom)
-            v.imageScaling = .scaleProportionallyDown
-            v.wantsLayer = true
-            v.layer?.backgroundColor = NSColor(white: 0.5, alpha: 0.12).cgColor
-            v.layer?.cornerRadius = 6
-            v.autoresizingMask = i == 0 ? [.height, .width, .maxXMargin] : [.height, .width, .minXMargin]
-            root.addSubview(v)
-        }
-        beforeView.image = Output.nsImage(img, scale: scale)
-
-        spinner.style = .spinning
-        spinner.controlSize = .regular
-        spinner.isDisplayedWhenStopped = false
-        spinner.frame = NSRect(x: 12 + half * 1.5 + 12 - 16, y: imgBottom + (imgTop - imgBottom) / 2 - 16, width: 32, height: 32)
-        spinner.autoresizingMask = [.minXMargin, .maxXMargin, .minYMargin, .maxYMargin]
-        root.addSubview(spinner)
-
-        // 结果按钮
-        var bx = W - 12
-        for (t, sel) in [("贴到屏幕", #selector(pinResult)), ("另存为…", #selector(saveAsResult)), ("保存", #selector(saveResult)), ("复制", #selector(copyResult))] {
-            let b = NSButton(title: t, target: self, action: sel)
-            b.bezelStyle = .rounded
-            b.sizeToFit()
-            bx -= b.frame.width
-            b.frame.origin = NSPoint(x: bx, y: imgBottom - 36)
-            b.autoresizingMask = [.minXMargin, .maxYMargin]
-            b.isEnabled = false
-            bx -= 6
-            root.addSubview(b)
-            resultButtons.append(b)
-        }
-
-        // 中间：预设 + 要求
-        presetControl.target = self
-        presetControl.action = #selector(presetChanged)
-        presetControl.frame.origin = NSPoint(x: 12, y: imgBottom - 34)
-        presetControl.sizeToFit()
-        presetControl.autoresizingMask = [.maxYMargin]
-        root.addSubview(presetControl)
-
-        let scroll = NSScrollView(frame: NSRect(x: 12, y: 96, width: W - 24 - 130, height: imgBottom - 140))
+        // 底部：要求输入框 + 开始按钮
+        let inputH: CGFloat = 76
+        let runW: CGFloat = 132
+        let inputBox = NSView(frame: NSRect(x: pad, y: pad, width: W - pad * 3 - runW, height: inputH))
+        roundedBox(inputBox)
+        inputBox.autoresizingMask = [.width, .maxYMargin]
+        let scroll = NSScrollView(frame: inputBox.bounds.insetBy(dx: 6, dy: 4).offsetBy(dx: -14, dy: 0))
+        scroll.frame.size.width = inputBox.bounds.width - 46
+        scroll.frame.origin.x = 6
+        scroll.drawsBackground = false
         scroll.hasVerticalScroller = true
-        scroll.borderType = .bezelBorder
-        scroll.autoresizingMask = [.width, .maxYMargin]
+        scroll.scrollerStyle = .overlay
+        scroll.borderType = .noBorder
+        scroll.autoresizingMask = [.width, .height]
         promptView.frame = scroll.bounds
         promptView.autoresizingMask = [.width]
-        promptView.font = .systemFont(ofSize: 13)
+        promptView.drawsBackground = false
+        promptView.font = .systemFont(ofSize: 14)
+        promptView.textColor = AIStyle.text
+        promptView.insertionPointColor = AIStyle.accent
         promptView.isRichText = false
-        promptView.textContainerInset = NSSize(width: 4, height: 6)
+        promptView.textContainerInset = NSSize(width: 6, height: 8)
         promptView.delegate = self
         scroll.documentView = promptView
-        root.addSubview(scroll)
+        inputBox.addSubview(scroll)
+        let mic = AIChip("", icon: "mic.fill", target: self, action: #selector(dictate))
+        mic.toolTip = "语音说需求"
+        mic.frame = NSRect(x: inputBox.bounds.width - 38, y: 8, width: 30, height: 30)
+        mic.autoresizingMask = [.minXMargin]
+        inputBox.addSubview(mic)
+        root.addSubview(inputBox)
 
-        runButton.target = self
-        runButton.action = #selector(run)
-        runButton.bezelStyle = .rounded
+        runButton = AIChip("开始美化", icon: "sparkles", kind: .primary, target: self, action: #selector(run))
+        runButton.radius = 12
+        runButton.fontSize = 15
         runButton.keyEquivalent = "\r"
-        runButton.frame = NSRect(x: W - 12 - 120, y: 96 + scroll.frame.height - 32, width: 120, height: 32)
+        runButton.frame = NSRect(x: W - pad - runW, y: pad, width: runW, height: inputH)
         runButton.autoresizingMask = [.minXMargin, .maxYMargin]
         root.addSubview(runButton)
-        let mic = NSButton(title: "🎤 语音说需求", target: self, action: #selector(dictate))
-        mic.bezelStyle = .rounded
-        mic.frame = NSRect(x: W - 12 - 120, y: runButton.frame.minY - 34, width: 120, height: 30)
-        status.frame = NSRect(x: W - 12 - 120, y: 96, width: 120, height: mic.frame.minY - 4 - 96)
-        mic.autoresizingMask = [.minXMargin, .maxYMargin]
-        root.addSubview(mic)
 
-        status.maximumNumberOfLines = 4
-        status.lineBreakMode = .byWordWrapping
-        status.font = .systemFont(ofSize: 11)
-        status.textColor = .secondaryLabelColor
-        status.autoresizingMask = [.minXMargin, .maxYMargin]
+        // 预设一排 + 状态 + 设置
+        let rowY = pad + inputH + 12
+        var x = pad
+        for (i, p) in AIPresets.items.enumerated() {
+            let c = AIChip(p.0, target: self, action: #selector(presetClicked(_:)))
+            c.tag = i
+            c.fit(height: 30)
+            c.frame.origin = NSPoint(x: x, y: rowY)
+            c.autoresizingMask = [.maxYMargin]
+            root.addSubview(c)
+            presets.append(c)
+            x += c.frame.width + 8
+        }
+        let gear = AIChip("", icon: "gearshape", target: self, action: #selector(toggleConfig))
+        gear.toolTip = "接口设置"
+        gear.frame = NSRect(x: W - pad - 30, y: rowY, width: 30, height: 30)
+        gear.autoresizingMask = [.minXMargin, .maxYMargin]
+        root.addSubview(gear)
+        status.font = .systemFont(ofSize: 12)
+        status.textColor = AIStyle.dim
+        status.alignment = .right
+        status.lineBreakMode = .byTruncatingTail
+        status.frame = NSRect(x: x + 8, y: rowY + 7, width: W - pad - 40 - x - 8, height: 16)
+        status.autoresizingMask = [.width, .maxYMargin]
         root.addSubview(status)
 
-        // 底部：接口设置
-        let box = NSBox(frame: NSRect(x: 12, y: 10, width: W - 24, height: 76))
-        box.title = "接口设置（Gemini 图片模型，支持官方接口和中转地址）"
-        box.autoresizingMask = [.width, .maxYMargin]
-        let inner = NSView(frame: box.contentView?.bounds ?? .zero)
-        func row(_ label: String, _ field: NSTextField, x: CGFloat, w: CGFloat, value: String, placeholder: String) {
+        // 上面：一张大图（原图 / 效果切换）
+        let imgBottom = rowY + 30 + 14
+        imageBox.frame = NSRect(x: pad, y: imgBottom, width: W - pad * 2, height: H - 34 - imgBottom)
+        imageBox.autoresizingMask = [.width, .height]
+        imageBox.image = Output.nsImage(img, scale: scale)
+        root.addSubview(imageBox)
+
+        var cx = imageBox.frame.minX + 12
+        for (i, t) in ["原图", "效果"].enumerated() {
+            let c = AIChip(t, target: self, action: #selector(compareClicked(_:)))
+            c.tag = i
+            c.fontSize = 12
+            c.fit(height: 26)
+            c.frame.origin = NSPoint(x: cx, y: imageBox.frame.maxY - 12 - 26)
+            c.autoresizingMask = [.minYMargin, .maxXMargin]
+            c.isHidden = true
+            root.addSubview(c)
+            compare.append(c)
+            cx += c.frame.width + 6
+        }
+        var ax = imageBox.frame.maxX - 12
+        for (t, icon, sel) in [("贴到屏幕", "pin", #selector(pinResult)), ("保存", "square.and.arrow.down", #selector(saveResult)), ("复制", "doc.on.doc", #selector(copyResult))] {
+            let c = AIChip(t, icon: icon, target: self, action: sel)
+            c.fontSize = 12
+            c.fit(height: 28)
+            ax -= c.frame.width
+            c.frame.origin = NSPoint(x: ax, y: imageBox.frame.maxY - 12 - 28)
+            c.autoresizingMask = [.minYMargin, .minXMargin]
+            c.isHidden = true
+            if t == "保存" { c.toolTip = "按住 ⌥ 点击：另存为" }
+            root.addSubview(c)
+            actions.append(c)
+            ax -= 6
+        }
+
+        // 处理中：图上盖暗层，正中一张小卡片（转圈 + 文字），什么颜色的图上都看得清
+        busyCard.frame = NSRect(x: imageBox.frame.midX - 100, y: imageBox.frame.midY - 44, width: 200, height: 88)
+        roundedBox(busyCard, radius: 14, fill: NSColor(srgbRed: 0.13, green: 0.13, blue: 0.14, alpha: 0.95))
+        busyCard.autoresizingMask = [.minXMargin, .maxXMargin, .minYMargin, .maxYMargin]
+        spinner.style = .spinning
+        spinner.controlSize = .regular
+        spinner.frame = NSRect(x: 84, y: 40, width: 32, height: 32)
+        busyCard.addSubview(spinner)
+        let busyText = NSTextField(labelWithString: "AI 正在处理…")
+        busyText.font = .systemFont(ofSize: 13, weight: .medium)
+        busyText.textColor = AIStyle.text
+        busyText.alignment = .center
+        busyText.frame = NSRect(x: 0, y: 14, width: 200, height: 18)
+        busyCard.addSubview(busyText)
+        busyCard.isHidden = true
+        root.addSubview(busyCard)
+
+        // 接口设置：盖在图片上面的小面板，没填 Key 时自动打开
+        let cp = NSView(frame: NSRect(x: 0, y: 0, width: 460, height: 230))
+        roundedBox(cp, radius: 14, fill: NSColor(srgbRed: 0.16, green: 0.16, blue: 0.17, alpha: 0.98))
+        cp.frame.origin = NSPoint(x: imageBox.frame.midX - 230, y: imageBox.frame.midY - 115)
+        cp.autoresizingMask = [.minXMargin, .maxXMargin, .minYMargin, .maxYMargin]
+        let head = NSTextField(labelWithString: "接口设置（用你自己的 Key，只存在本机）")
+        head.font = .systemFont(ofSize: 13, weight: .semibold)
+        head.textColor = AIStyle.text
+        head.frame = NSRect(x: 18, y: 194, width: 424, height: 18)
+        cp.addSubview(head)
+        let pl = NSTextField(labelWithString: "接口")
+        pl.font = .systemFont(ofSize: 12)
+        pl.textColor = AIStyle.dim
+        pl.frame = NSRect(x: 18, y: 158, width: 70, height: 16)
+        cp.addSubview(pl)
+        for p in AIProvider.allCases { providerPop.addItem(withTitle: p.title) }
+        providerPop.selectItem(at: AIProvider.allCases.firstIndex(of: Prefs.aiProvider) ?? 0)
+        providerPop.frame = NSRect(x: 89, y: 152, width: 356, height: 26)
+        providerPop.font = .systemFont(ofSize: 12)
+        providerPop.target = self
+        providerPop.action = #selector(providerChanged)
+        cp.addSubview(providerPop)
+        for (i, (label, field)) in [("API Key", keyField as NSTextField), ("接口地址", baseField), ("模型", modelField)].enumerated() {
+            let y = 120 - CGFloat(i) * 34
             let l = NSTextField(labelWithString: label)
             l.font = .systemFont(ofSize: 12)
-            l.sizeToFit()
-            l.frame.origin = NSPoint(x: x, y: 12)
-            inner.addSubview(l)
-            field.frame = NSRect(x: x + l.frame.width + 4, y: 8, width: w, height: 24)
-            field.stringValue = value
-            field.placeholderString = placeholder
+            l.textColor = AIStyle.dim
+            l.frame = NSRect(x: 18, y: y + 4, width: 70, height: 16)
+            cp.addSubview(l)
+            field.frame = NSRect(x: 92, y: y, width: 350, height: 24)
             field.font = .systemFont(ofSize: 12)
             field.delegate = self
-            inner.addSubview(field)
+            cp.addSubview(field)
         }
-        row("API Key", keyField, x: 8, w: 220, value: Prefs.aiKey, placeholder: "AIza…")
-        row("接口地址", baseField, x: 300, w: 280, value: Prefs.aiBaseURL, placeholder: "https://generativelanguage.googleapis.com")
-        row("模型", modelField, x: 660, w: 220, value: Prefs.aiModel, placeholder: "gemini-3.1-flash-image")
-        box.contentView = inner
-        root.addSubview(box)
-        configBox = box
-        promptScroll = scroll
-
-        // 填过 Key 就把接口设置收起来，右下角留个入口
-        configToggle = NSButton(title: "", target: self, action: #selector(toggleConfig))
-        configToggle.isBordered = false
-        configToggle.font = .systemFont(ofSize: 11)
-        configToggle.contentTintColor = .secondaryLabelColor
-        configToggle.image = NSImage(systemSymbolName: "gearshape", accessibilityDescription: nil)
-        configToggle.imagePosition = .imageLeading
-        configToggle.frame = NSRect(x: W - 12 - 120, y: 10, width: 120, height: 20)
-        configToggle.autoresizingMask = [.minXMargin, .maxYMargin]
-        root.addSubview(configToggle)
-        setConfigVisible(Prefs.aiKey.isEmpty)
+        fillConfigFields()
+        let done = AIChip("完成", kind: .primary, target: self, action: #selector(toggleConfig))
+        done.radius = 8
+        done.frame = NSRect(x: 460 - 18 - 80, y: 14, width: 80, height: 28)
+        cp.addSubview(done)
+        root.addSubview(cp)
+        configPanel = cp
+        cp.isHidden = !Prefs.aiKey.isEmpty
 
         contentView = root
 
-        let last = Prefs.aiLastPrompt
-        if let i = AIPresets.items.firstIndex(where: { $0.1 == last && !last.isEmpty }) {
-            presetControl.selectedSegment = i
-            promptView.string = last
-        } else if !last.isEmpty {
-            presetControl.selectedSegment = AIPresets.items.count - 1
-            promptView.string = last
-        } else {
-            presetControl.selectedSegment = 0
-            promptView.string = AIPresets.items[0].1
-        }
-        status.stringValue = Prefs.aiKey.isEmpty ? "先在下方填写 API Key" : "选好要求后点「开始美化」，一般 10～30 秒"
+        let last = AIPresets.display(Prefs.aiLastPrompt)
+        setPrompt(last.isEmpty ? AIPresets.items[0].1 : last)
+        status.stringValue = Prefs.aiKey.isEmpty ? "先填写接口设置" : "选一个效果，或者直接写要求，一般 10～30 秒"
     }
 
-    @objc private func toggleConfig() { setConfigVisible(configBox.isHidden) }
+    private func setPrompt(_ p: String) {
+        promptView.string = p
+        syncPresets()
+    }
 
-    private func setConfigVisible(_ v: Bool) {
-        configBox.isHidden = !v
-        let top = promptScroll.frame.maxY
-        let bottom: CGFloat = v ? 96 : 12
-        promptScroll.frame = NSRect(x: promptScroll.frame.minX, y: bottom, width: promptScroll.frame.width, height: top - bottom)
-        let sTop = status.frame.maxY
-        let sBottom: CGFloat = v ? 96 : 36
-        status.frame = NSRect(x: status.frame.minX, y: sBottom, width: status.frame.width, height: max(20, sTop - sBottom))
-        configToggle.isHidden = v
-        configToggle.title = " 接口设置"
+    /// 要求和某个预设一样就点亮它，自己改过就都不亮
+    private func syncPresets() {
+        let t = promptView.string.trimmingCharacters(in: .whitespacesAndNewlines)
+        for c in presets { c.on = AIPresets.items[c.tag].1 == t }
+    }
+
+    func textDidChange(_ notification: Notification) { syncPresets() }
+
+    @objc private func presetClicked(_ c: AIChip) {
+        setPrompt(AIPresets.items[c.tag].1)
+        makeFirstResponder(promptView)
+    }
+
+    @objc private func compareClicked(_ c: AIChip) { showResult(c.tag == 1) }
+
+    private func showResult(_ after: Bool) {
+        if after, let r = result {
+            imageBox.image = NSImage(cgImage: r, size: NSSize(width: r.width, height: r.height))
+        } else {
+            imageBox.image = Output.nsImage(source, scale: scale)
+        }
+        compare[0].on = !after
+        compare[1].on = after
+    }
+
+    private func fillConfigFields() {
+        let p = Prefs.aiProvider
+        keyField.stringValue = Prefs.aiKey
+        keyField.placeholderString = p.keyHint
+        baseField.stringValue = Prefs.aiBaseURL
+        baseField.placeholderString = p.defaultBase
+        modelField.stringValue = Prefs.aiModel
+        modelField.placeholderString = p.defaultModel
+    }
+
+    @objc private func providerChanged() {
+        Prefs.aiProvider = AIProvider.allCases[max(0, providerPop.indexOfSelectedItem)]
+        fillConfigFields()
+        makeFirstResponder(keyField)
+    }
+
+    @objc private func toggleConfig() {
+        configPanel.isHidden.toggle()
+        if !configPanel.isHidden { makeFirstResponder(keyField) }
+        else {
+            controlTextDidChange(Notification(name: .init("")))
+            status.stringValue = Prefs.aiKey.isEmpty ? "先填写接口设置" : "选一个效果，或者直接写要求，一般 10～30 秒"
+        }
     }
 
     // 要求框里回车直接开始，Shift+回车换行
@@ -298,17 +667,6 @@ final class AIWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate, NSTextVie
         NSApp.sendAction(Selector(("startDictation:")), to: nil, from: self)
     }
 
-    @objc private func presetChanged() {
-        let i = presetControl.selectedSegment
-        guard i >= 0 else { return }
-        let p = AIPresets.items[i].1
-        promptView.string = p.isEmpty ? "" : p
-        if p.isEmpty {
-            makeFirstResponder(promptView)
-            status.stringValue = "写下你想要的效果，比如：换成深色科技风背景，加上标题「三步搞定」"
-        }
-    }
-
     func controlTextDidChange(_ obj: Notification) {
         Prefs.aiKey = keyField.stringValue
         Prefs.aiBaseURL = baseField.stringValue
@@ -318,29 +676,36 @@ final class AIWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate, NSTextVie
     @objc fileprivate func run() {
         let prompt = promptView.string.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !prompt.isEmpty else { status.stringValue = "请先写要求"; return }
+        guard !Prefs.aiKey.isEmpty else { configPanel.isHidden = false; status.stringValue = "先填写接口设置"; return }
         guard let png = Output.png(source) else { return }
         Prefs.aiLastPrompt = prompt
         controlTextDidChange(Notification(name: .init("")))
+        configPanel.isHidden = true
         runButton.isEnabled = false
+        runButton.text = "处理中…"
         spinner.startAnimation(nil)
-        status.stringValue = "AI 正在处理…"
+        busyCard.isHidden = false
+        imageBox.busy = true
+        status.stringValue = "一般 10～30 秒"
         let started = Date()
-        let aspect = GeminiClient.closestAspect(width: source.width, height: source.height)
+        let w = source.width, h = source.height
         task = Task { @MainActor in
             defer {
                 runButton.isEnabled = true
-                runButton.title = "再来一次"
+                runButton.text = "再来一次"
                 spinner.stopAnimation(nil)
+                busyCard.isHidden = true
+                imageBox.busy = false
             }
             do {
-                let data = try await GeminiClient.edit(png: png, prompt: prompt, aspect: aspect)
+                let data = try await AIClient.edit(png: png, prompt: AIPresets.full(prompt), width: w, height: h)
                 guard let rep = NSBitmapImageRep(data: data), let cg = rep.cgImage else {
                     status.stringValue = "返回的图片无法读取"
                     return
                 }
                 result = cg
-                afterView.image = NSImage(cgImage: cg, size: NSSize(width: cg.width, height: cg.height))
-                resultButtons.forEach { $0.isEnabled = true }
+                (compare + actions).forEach { $0.isHidden = false }
+                showResult(true)
                 status.stringValue = "完成，用时 \(Int(Date().timeIntervalSince(started))) 秒（\(cg.width)×\(cg.height)）"
             } catch {
                 status.stringValue = error.localizedDescription
@@ -354,12 +719,10 @@ final class AIWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate, NSTextVie
         Toast.show("已复制")
     }
     @objc private func saveResult() {
-        guard let r = result, let u = Output.save(r) else { return }
-        Toast.show("已保存：\(u.lastPathComponent)")
-    }
-    @objc private func saveAsResult() {
         guard let r = result else { return }
-        Output.saveAs(r)
+        if NSEvent.modifierFlags.contains(.option) { Output.saveAs(r); return }
+        guard let u = Output.save(r) else { return }
+        Toast.show("已保存：\(u.lastPathComponent)")
     }
     @objc private func pinResult() {
         guard let r = result else { return }

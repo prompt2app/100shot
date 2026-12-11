@@ -26,7 +26,7 @@
 
 ## 下载
 
-到官网下载：**[prompt2app.cn/apps/100shot](https://prompt2app.cn/apps/100shot/)**（[直接下载 100shot-0.1.2.zip](https://prompt2app.cn/downloads/100shot-0.1.2.zip)），解压后把「100shot」拖进「应用程序」。也可以在 [GitHub Releases](https://github.com/prompt2app/100shot/releases) 下载。
+到官网下载：**[prompt2app.cn/apps/100shot](https://prompt2app.cn/apps/100shot/)**（[直接下载 100shot-0.1.3.zip](https://prompt2app.cn/downloads/100shot-0.1.3.zip)），解压后把「100shot」拖进「应用程序」。也可以在 [GitHub Releases](https://github.com/prompt2app/100shot/releases) 下载。
 
 - 支持 macOS 14 及以上，Apple 芯片和 Intel 都能用
 - 第一次截图时按提示打开「屏幕录制」权限（系统设置 → 隐私与安全性 → 屏幕与系统录音）
@@ -49,7 +49,11 @@
 ![屏幕画板](docs/screenshots/blackboard.png)
 
 ### AI 改图
-**说一句话，图就改好了。** 截图后点「AI 美化」，打字或用语音说需求：换成精美背景、做成封面、变清晰、放进设备里展示，都可以。需要自己的 Gemini API Key（在「设置」里填）。
+**说一句话，图就改好了。** 截图后点「AI 美化」，打字或用语音说需求：换成精美背景、做成封面、变清晰、放进设备里展示，都可以。需要自己的 API Key（在「设置」里填），支持 Gemini、阿里云百炼（通义千问图像）、豆包 Seedream、OpenAI 兼容接口。
+
+![AI 改图](docs/screenshots/ai.jpg)
+
+![AI 接口设置](docs/screenshots/ai-config.jpg)
 
 ### 长截图
 **长一点，再长一点。** 框住要截的地方，点「自动滚动」或自己往下翻，边滚边拼，整页一张图，接缝看不出来。竖着横着都能截。
@@ -88,6 +92,7 @@
 - 多窗口截图：按住 Shift 点选多个窗口，拼成一张
 - 截图上次区域、预设尺寸截图、延时截图、截图光标下的窗口
 - 截图识别文字（OCR，支持中英日韩）
+- 截图翻译（⌥T）：用 macOS 自带翻译，离线、免费、不用 Key（需要 macOS 15 或更新）
 - 贴图：把截图钉在屏幕最上层
 
 **标注**
@@ -102,7 +107,7 @@
 
 **美化和导出**
 - 带壳截图：Mac 窗口、浏览器、MacBook、iPhone、iPad 外壳，背景默认透明
-- AI 美化：截图后说一句需求（可以语音输入），交给 Gemini 图片模型直接改好。API Key 在「设置 → AI 美化」里自己填（AI 美化窗口底部也能填）
+- AI 美化：截图后说一句需求（可以语音输入），交给 AI 图片模型直接改好。支持 Gemini、阿里云百炼（通义千问图像）、豆包 Seedream、OpenAI 兼容接口（含中转站），API Key 在「设置 → AI 美化」里自己填（AI 美化窗口里点齿轮也能填）
 - 导出 PNG / JPG / HEIC / TIFF，截图时双击 ⌥ 保存并用指定软件打开
 
 ## 快捷键
@@ -117,6 +122,7 @@
 | 带壳截图 | ⌥R |
 | 长截图 | ⌥L |
 | 截图识别文字 | ⌥O |
+| 截图翻译 | ⌥T |
 | 屏幕画板 | ⌥B |
 
 所有快捷键都能在「设置」里改。截图时：回车完成并复制，Esc 退出，⌘Z 撤销，⌘S 保存。

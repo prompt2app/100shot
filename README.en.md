@@ -24,7 +24,7 @@
 
 ## Download
 
-Download from **[prompt2app.dev/apps/100shot](https://prompt2app.dev/en/apps/100shot/)** ([direct link](https://prompt2app.dev/downloads/100shot-0.1.2.zip)), unzip it and drag the app into Applications. Also available on [GitHub Releases](https://github.com/prompt2app/100shot/releases).
+Download from **[prompt2app.dev/apps/100shot](https://prompt2app.dev/en/apps/100shot/)** ([direct link](https://prompt2app.dev/downloads/100shot-0.1.3.zip)), unzip it and drag the app into Applications. Also available on [GitHub Releases](https://github.com/prompt2app/100shot/releases).
 
 - macOS 14 or later, Apple silicon and Intel
 - On first capture, allow **Screen Recording** in System Settings → Privacy & Security
@@ -47,7 +47,11 @@ Download from **[prompt2app.dev/apps/100shot](https://prompt2app.dev/en/apps/100
 ![Screen whiteboard](docs/screenshots/blackboard.png)
 
 ### AI image editing
-**Say it, and it's done.** Click AI Beautify after capturing and describe what you want — a nicer background, a cover image, sharper text, a device mockup. Bring your own Gemini API key (Settings).
+**Say it, and it's done.** Click AI Beautify after capturing and describe what you want — a nicer background, a cover image, sharper text, a device mockup. Bring your own API key (Settings): Gemini, Alibaba Cloud Model Studio (Qwen Image), Doubao Seedream, or any OpenAI-compatible endpoint.
+
+![AI image editing](docs/screenshots/ai.jpg)
+
+![AI provider settings](docs/screenshots/ai-config.jpg)
 
 ### Scrolling capture
 **Longer, and longer still.** Select an area, hit Auto Scroll (or scroll yourself) and 100shot stitches the whole page into one seamless image — vertically or horizontally.
@@ -80,13 +84,13 @@ On screenshots, it looks like circling things on paper:
 
 ## Features
 
-- **Capture**: region, window (click to select), full screen, magnifier and color picker; scrolling (long) screenshots with auto-scroll; multi-window capture (Shift-click); last region, fixed size, delayed capture; OCR (Chinese, English, Japanese, Korean); pin to screen
+- **Capture**: region, window (click to select), full screen, magnifier and color picker; scrolling (long) screenshots with auto-scroll; multi-window capture (Shift-click); last region, fixed size, delayed capture; OCR (Chinese, English, Japanese, Korean); screenshot translation (⌥T, built-in macOS translation, offline and free, macOS 15+); pin to screen
 - **Annotate**: rectangle, ellipse, diamond, arrow, line, pen, mosaic, numbered markers, text, eraser
 - **Hand-drawn style** (Excalidraw-like): sketchy lines, arrowhead styles, shape fills, opacity
 - **Text themes**: one click applies font, style, color and size (bold headline, sticker label, highlighter, calligraphy, handwriting…)
 - **Whiteboard**: draw on a frozen screen (⌥B), or open a blank blackboard / whiteboard from the menu bar
 - **Device frames**: Mac window, browser, MacBook, iPhone, iPad, transparent background by default
-- **AI beautify**: describe what you want (typing or dictation) and a Gemini image model edits the screenshot. Bring your own API key (Settings → AI 美化)
+- **AI beautify**: describe what you want (typing or dictation) and an AI image model (Gemini, Qwen Image, Doubao Seedream or OpenAI-compatible) edits the screenshot. Bring your own API key (Settings → AI 美化)
 - Export PNG / JPG / HEIC / TIFF
 
 ## Shortcuts
@@ -101,6 +105,7 @@ On screenshots, it looks like circling things on paper:
 | Device frame capture | ⌥R |
 | Scrolling capture | ⌥L |
 | Capture & OCR | ⌥O |
+| Capture & translate | ⌥T |
 | Screen whiteboard | ⌥B |
 
 All shortcuts can be changed in Settings.

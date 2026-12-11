@@ -73,6 +73,7 @@ final class SettingsWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate {
     private let aiKeyField = NSSecureTextField()
     private let aiBaseField = NSTextField()
     private let aiModelField = NSTextField()
+    private let aiProviderPop = NSPopUpButton(frame: .zero, pullsDown: false)
 
     static func show() {
         if shared == nil { shared = SettingsWindow() }
@@ -223,7 +224,15 @@ final class SettingsWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate {
         root.addSubview(appButton)
         y += 44
 
-        section("AI 美化（Gemini 图片模型，需要自己的 API Key）")
+        section("AI 美化（用你自己的 API Key）")
+        label("接口", w: 70)
+        for p in AIProvider.allCases { aiProviderPop.addItem(withTitle: p.title) }
+        aiProviderPop.selectItem(at: AIProvider.allCases.firstIndex(of: Prefs.aiProvider) ?? 0)
+        aiProviderPop.frame = NSRect(x: 107, y: y - 2, width: 300, height: 26)
+        aiProviderPop.target = self
+        aiProviderPop.action = #selector(aiProviderChanged)
+        root.addSubview(aiProviderPop)
+        y += 32
         func aiRow(_ t: String, _ f: NSTextField, _ v: String, _ ph: String) {
             label(t, w: 70)
             f.frame = NSRect(x: 110, y: y, width: 410, height: 22)
@@ -233,9 +242,10 @@ final class SettingsWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate {
             root.addSubview(f)
             y += 30
         }
-        aiRow("API Key", aiKeyField, Prefs.aiKey, "AIza…（在 Google AI Studio 申请）")
-        aiRow("接口地址", aiBaseField, Prefs.aiBaseURL, "https://generativelanguage.googleapis.com")
-        aiRow("模型", aiModelField, Prefs.aiModel, "gemini-3.1-flash-image")
+        aiRow("API Key", aiKeyField, "", "")
+        aiRow("接口地址", aiBaseField, "", "")
+        aiRow("模型", aiModelField, "", "")
+        fillAIFields()
         y += 10
 
         section("其他")
@@ -256,6 +266,21 @@ final class SettingsWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate {
         Prefs.aiKey = aiKeyField.stringValue
         Prefs.aiBaseURL = aiBaseField.stringValue
         Prefs.aiModel = aiModelField.stringValue
+    }
+
+    private func fillAIFields() {
+        let p = Prefs.aiProvider
+        aiKeyField.stringValue = Prefs.aiKey
+        aiKeyField.placeholderString = p.keyHint
+        aiBaseField.stringValue = Prefs.aiBaseURL
+        aiBaseField.placeholderString = p.defaultBase
+        aiModelField.stringValue = Prefs.aiModel
+        aiModelField.placeholderString = p.defaultModel
+    }
+
+    @objc private func aiProviderChanged() {
+        Prefs.aiProvider = AIProvider.allCases[max(0, aiProviderPop.indexOfSelectedItem)]
+        fillAIFields()
     }
 
     @objc private func resetHotKeys() {

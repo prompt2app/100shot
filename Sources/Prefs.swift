@@ -161,18 +161,23 @@ enum Prefs {
         }
     }
 
-    // AI 美化（Gemini 接口）
+    // AI 美化：选哪家接口；Key、地址、模型每家各存一份（Gemini 沿用老的存储名）
+    static var aiProvider: AIProvider {
+        get { AIProvider(rawValue: d.string(forKey: "aiProvider") ?? "") ?? .gemini }
+        set { d.set(newValue.rawValue, forKey: "aiProvider") }
+    }
+    private static func aiKeyName(_ n: String) -> String { aiProvider == .gemini ? n : "\(n).\(aiProvider.rawValue)" }
     static var aiBaseURL: String {
-        get { d.string(forKey: "aiBaseURL").flatMap { $0.isEmpty ? nil : $0 } ?? "https://generativelanguage.googleapis.com" }
-        set { d.set(newValue, forKey: "aiBaseURL") }
+        get { d.string(forKey: aiKeyName("aiBaseURL")).flatMap { $0.isEmpty ? nil : $0 } ?? aiProvider.defaultBase }
+        set { d.set(newValue, forKey: aiKeyName("aiBaseURL")) }
     }
     static var aiKey: String {
-        get { d.string(forKey: "aiKey") ?? "" }
-        set { d.set(newValue, forKey: "aiKey") }
+        get { d.string(forKey: aiKeyName("aiKey")) ?? "" }
+        set { d.set(newValue, forKey: aiKeyName("aiKey")) }
     }
     static var aiModel: String {
-        get { d.string(forKey: "aiModel").flatMap { $0.isEmpty ? nil : $0 } ?? "gemini-3.1-flash-image" }
-        set { d.set(newValue, forKey: "aiModel") }
+        get { d.string(forKey: aiKeyName("aiModel")).flatMap { $0.isEmpty ? nil : $0 } ?? aiProvider.defaultModel }
+        set { d.set(newValue, forKey: aiKeyName("aiModel")) }
     }
     static var aiLastPrompt: String {
         get { d.string(forKey: "aiLastPrompt") ?? "" }
