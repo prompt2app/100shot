@@ -320,6 +320,16 @@ final class OverlayView: NSView, NSTextFieldDelegate {
         liveView.drawer = { [weak self] ctx in
             guard let self, let a = self.liveAnno else { return }
             a.draw(in: ctx, mosaic: a.tool == .mosaic ? self.mosaicImage : nil, mosaicRect: self.bounds)
+            // 正在输入的文字外面画一圈虚线框（白底 + 深色虚线），什么背景上都能看清字会打在哪
+            if a === self.editAnno {
+                let r = a.hitBox.insetBy(dx: -4, dy: -3)
+                let path = CGPath(roundedRect: r, cornerWidth: 3, cornerHeight: 3, transform: nil)
+                ctx.saveGState()
+                ctx.addPath(path); ctx.setLineWidth(3); ctx.setStrokeColor(NSColor(white: 1, alpha: 0.9).cgColor); ctx.strokePath()
+                ctx.addPath(path); ctx.setLineWidth(1.2); ctx.setLineDash(phase: 0, lengths: [4, 3])
+                ctx.setStrokeColor(NSColor(srgbRed: 0.1, green: 0.5, blue: 1, alpha: 1).cgColor); ctx.strokePath()
+                ctx.restoreGState()
+            }
         }
         magView.drawer = { [weak self] ctx in self?.drawMagnifier(ctx) }
         hintView.drawer = { [weak self] ctx in self?.drawHint(ctx) }
@@ -1731,8 +1741,8 @@ final class OverlayView: NSView, NSTextFieldDelegate {
         if let ed = f.currentEditor() as? NSTextView {
             NotificationCenter.default.removeObserver(self, name: NSTextView.didChangeSelectionNotification, object: nil)
             NotificationCenter.default.addObserver(self, selector: #selector(editorChanged), name: NSTextView.didChangeSelectionNotification, object: ed)
-            ed.insertionPointColor = Palette.isLight(Palette.colors[colorIndex]) || textStyle == .label ? .white : Palette.colors[colorIndex]
-            if textStyle == .bold || textStyle == .whiteStroke { ed.insertionPointColor = .white }
+            // 光标用蓝色（和虚线框一致），白底黑底都看得见；以前描边主题用白色，白底上看不到
+            ed.insertionPointColor = NSColor(srgbRed: 0.1, green: 0.5, blue: 1, alpha: 1)
             ed.selectedTextAttributes = [.backgroundColor: NSColor(srgbRed: 0.1, green: 0.5, blue: 1, alpha: 0.35)]
             ed.moveToEndOfDocument(nil)
         }
@@ -1752,7 +1762,17 @@ final class OverlayView: NSView, NSTextFieldDelegate {
     }
 
     func control(_ control: NSControl, textView: NSTextView, doCommandBy sel: Selector) -> Bool {
+        // Shift+回车、⌥+回车换行；直接回车结束输入
+        if sel == #selector(NSResponder.insertNewlineIgnoringFieldEditor(_:)) {
+            textView.insertText("\n", replacementRange: textView.selectedRange())
+            return true
+        }
         if sel == #selector(NSResponder.insertNewline(_:)) {
+            let mods = NSApp.currentEvent?.modifierFlags ?? []
+            if mods.contains(.shift) || mods.contains(.option) {
+                textView.insertText("\n", replacementRange: textView.selectedRange())
+                return true
+            }
             commitText()
             return true
         }
