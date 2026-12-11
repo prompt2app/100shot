@@ -126,6 +126,8 @@ final class CaptureSession {
         PerfMonitor.context = "截图"
         PerfMonitor.log("打开截图界面：\(shots.count) 块屏幕 \(PerfMonitor.displaysDescription())")
         NSApp.activate(ignoringOtherApps: true)
+        NSApp.presentationOptions = [.hideDock, .hideMenuBar]
+        PerfMonitor.log("藏菜单栏：\(NSApp.presentationOptions.contains(.hideMenuBar))")
         for w in windows { w.orderFrontRegardless() }
         let kv = keyView ?? views.first
         kv?.window?.makeKeyAndOrderFront(nil)
@@ -151,6 +153,7 @@ final class CaptureSession {
         }
         windows.removeAll()
         views.removeAll()
+        NSApp.presentationOptions = []
         CaptureSession.current = nil
     }
 }
@@ -160,7 +163,9 @@ final class OverlayWindow: NSWindow {
         super.init(contentRect: screen.frame, styleMask: .borderless, backing: .buffered, defer: false)
         setFrame(screen.frame, display: false)
         // 刚好盖住菜单栏和程序坞；不能太高，否则输入法候选词、下拉菜单会被挡住
-        level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.mainMenuWindow)) + 2)
+        // 和 QQ 截图一样：窗口放在菜单栏下面（20），截图时把菜单栏、程序坞藏起来。
+        // 以前放在菜单栏上面（26），镜像外接屏时系统处理这种窗口更吃力，打字、动鼠标外接屏会卡
+        level = NSWindow.Level(rawValue: 20)
         isOpaque = true
         backgroundColor = .black
         hasShadow = false
