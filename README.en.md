@@ -29,58 +29,145 @@ Download from **[prompt2app.dev/apps/100shot](https://prompt2app.dev/en/apps/100
 - macOS 14 or later, Apple silicon and Intel
 - On first capture, allow **Screen Recording** in System Settings → Privacy & Security
 
-## See it in action
+## How to use
+
+### Capture and annotate
+**Select, mark it up, press Return to copy.** `⌥A`
+
+![Capture and annotate](docs/screenshots/sketch-web.jpg)
+
+Drag out an area or click to select a whole window. The toolbar has shapes, arrows, pen, text, mosaic, numbers and an eraser.
+
+1. Press ⌥A to start; drag to select an area, click to pick a window
+2. The shape button switches between rectangle, ellipse and diamond; fill can be none, light or solid
+3. Choose the “Line” arrow style to draw a straight line
+4. Return copies, ⌘S saves, ⌘Z undoes, Esc quits
 
 ### TikTok / Xiaohongshu style text
-**Social-media ready in one click.** Bold headline, sticker label, subtitle, calligraphy, handwriting… font, color and style applied at once.
+**Viral-style headlines in one click.** `⌥A` `Aa`
 
-![Text themes](docs/screenshots/text-themes.png)
+![TikTok / Xiaohongshu style text](docs/screenshots/text-themes.png)
 
-### Device frames
-**Dress it up in one click.** MacBook, iPhone, iPad, Mac window or browser frames with real device proportions and a transparent background.
+Pick a theme — viral headline, Xiaohongshu, TikTok subtitle, calligraphy, handwritten note and more — and font, outline, color and size are set in one go, ready to post.
 
-![Device frames](docs/screenshots/shells.jpg)
-
-### Blackboard
-**Draw while you explain.** Press ⌥B to freeze the screen and draw on it, or open a blank blackboard / whiteboard.
-
-![Screen whiteboard](docs/screenshots/blackboard.png)
-
-### AI image editing
-**Say it, and it's done.** Click AI Beautify after capturing and describe what you want — a nicer background, a cover image, sharper text, a device mockup. Bring your own API key (Settings): Gemini, Alibaba Cloud Model Studio (Qwen Image), Doubao Seedream, or any OpenAI-compatible endpoint.
-
-![AI image editing](docs/screenshots/ai.jpg)
-
-![AI provider settings](docs/screenshots/ai-config.jpg)
-
-### Scrolling capture
-**Longer, and longer still.** Select an area, hit Auto Scroll (or scroll yourself) and 100shot stitches the whole page into one seamless image — vertically or horizontally.
-
-![Scrolling capture](docs/screenshots/long.jpg)
+1. Click Aa, then click on the image to start typing
+2. Shift+Return for a new line, Return to finish
+3. The theme you pick becomes the default next time
 
 ### Numbered steps
-**Step by step, crystal clear.** Click to drop a number and type the note right after it — perfect for tutorials and bug reports.
+**Step one, step two — crystal clear.** `⌥A` `Number`
 
 ![Numbered steps](docs/screenshots/steps.jpg)
 
-### Redact
-**Hide what should be hidden.** Drag over phone numbers, amounts or account names to pixelate them.
+Click to drop a number — it counts up automatically. Tick “With text” to type a note right next to it.
 
-![Redact](docs/screenshots/mosaic.jpg)
+1. 5 number styles to choose from
+2. Perfect for tutorials and feature requests
 
-### Hand-drawn style: an Excalidraw-like canvas
-**Like drawing on paper.** Boxes, diamonds, ellipses, lines, arrows and the pen can all switch to a sketchy style; arrows come in 6 heads (solid, open, triangle, dot, double, none); shapes can be filled and faded. Draw flowcharts and diagrams on a blank whiteboard, Excalidraw-style.
+### Scrolling screenshots
+**Longer, and longer still.** `⌥L`
 
-![Hand-drawn canvas](docs/screenshots/sketch-board.jpg)
+![Scrolling screenshots](docs/screenshots/long.jpg)
 
-On screenshots, it looks like circling things on paper:
+Select the area, then hit Auto Scroll or scroll yourself — it stitches as you go into one full-page image, vertically or horizontally.
 
-![Hand-drawn annotations](docs/screenshots/sketch-web.jpg)
+1. Works even with animations and floating buttons on the page
+2. If you scroll back, it tells you how to continue
 
-### OCR
-**If you can see it, you can copy it.** Press ⌥O, select, and the text is on your clipboard — Chinese, English, Japanese and Korean, fully offline.
+### Screen recording
+**Select an area to record, share it as soon as you stop.** `⌥V`
 
-![OCR](docs/screenshots/ocr.jpg)
+![Screen recording](docs/screenshots/record.jpg)
+
+![Screen recording](docs/screenshots/record-preview.jpg)
+
+Select an area and recording starts, with system audio, microphone and click highlights. Press ⌥V again or click Stop to finish and the preview opens right away.
+
+1. Press ⌥V and select an area — recording starts right away
+2. In the preview you can trim the ends and export a GIF
+3. Copy and paste it straight into a chat
+4. Microphone needs macOS 15 or later; turn it on in Settings
+
+### Multi-window capture
+**Hold Shift to capture several windows at once.** `⌥A` `Shift+click`
+
+![Multi-window capture](docs/screenshots/multi-window.jpg)
+
+After starting a capture, hold Shift and click windows one by one to combine them into one image, each with rounded corners and a shadow; Shift-click the desktop to use your wallpaper as the backdrop.
+
+1. Press ⌥A to start capturing
+2. Hold Shift and click each window; click again to deselect
+3. Shift +click the desktop to use your wallpaper as the backdrop
+4. Click Done below to copy — or save, add a frame, or pin it
+
+### Device frames
+**Add a device frame and it's ready to show off.** `⌥R`
+
+![Device frames](docs/screenshots/shells.jpg)
+
+Wrap your screenshot in a Mac window, browser, MacBook, iPhone or iPad frame in one click, at real proportions, with a transparent background by default.
+
+1. Or choose More → Device frame after capturing
+
+### AI image editing — just say it
+**Say one sentence, and the image is done.** `⌥A` `AI`
+
+![AI image editing — just say it](docs/screenshots/ai.jpg)
+
+![AI image editing — just say it](docs/screenshots/ai-config.jpg)
+
+Type or say what you want: a nicer background, a cover image, sharper text, or a device mockup. Works with Gemini, Alibaba Qwen Image, Doubao Seedream and OpenAI-compatible APIs.
+
+1. First time, click the gear and enter your own API key — it stays on your Mac
+2. Compare the original and the result, then copy, save or pin it to the screen
+
+### Blackboard and screen drawing
+**Draw while you explain — the key point stands out.** `⌥B`
+
+![Blackboard and screen drawing](docs/screenshots/blackboard.png)
+
+Freeze the screen and draw right on it to point things out while explaining or recording. A blank blackboard or whiteboard is also in the menu bar.
+
+1. Return copies when you're done, Esc quits
+
+### A hand-drawn board like Excalidraw
+**Just draw — it comes out hand-drawn.** `Hand-drawn`
+
+![A hand-drawn board like Excalidraw](docs/screenshots/sketch-board.jpg)
+
+Tick “Hand-drawn” and rectangles, ellipses, diamonds, arrows and lines all get a sketchy look. Arrows come in 6 styles and shapes can be filled and made translucent — great for flowcharts.
+
+1. Drag the eraser over anything to remove it
+
+### OCR and translation
+**Copy the text out of an image, and translate it.** `⌥O` `⌥T`
+
+![OCR and translation](docs/screenshots/ocr.jpg)
+
+OCR supports Chinese, English, Japanese and Korean; translation uses the built-in macOS translator — offline, free, no key.
+
+1. Translate and OCR buttons are also on the toolbar
+2. Translation needs macOS 15 or later
+
+### Redaction
+**Hide sensitive info with a single drag.** `⌥A` `Mosaic`
+
+![Redaction](docs/screenshots/mosaic.jpg)
+
+Pick the mosaic tool and drag over phone numbers, amounts or anything sensitive to hide it.
+
+1. Three sizes; ⌘Z to undo
+
+## More handy features
+
+| Feature | How | Shortcut |
+|---|---|---|
+| Open right after capturing | After selecting an area, double-press ⌥ to save the image and open it in the app you chose in Settings to keep editing. | `Double-press ⌥` |
+| Color picker | The magnifier shows the color under the cursor while capturing; press C to copy it. | `⌥A` `C` |
+| Delayed capture | For menus or tooltips that vanish when you move the mouse, use delayed capture — it grabs the full screen when the countdown ends. | `⌥D` |
+| Rounded corners and shadow | Adjust corner radius and shadow at the top of the capture screen; shadow size and color are in Settings. | `⌥A` |
+| Pin to screen | Pin a screenshot above all windows — handy as a reference while coding or filling in forms. | `⌥A` `Pin to screen` |
+| Last region and fixed size | ⌥X captures the last region, ⌥G a preset size, and ⌥Z the window under the cursor. | `⌥X` `⌥G` `⌥Z` |
 
 ## Features
 
