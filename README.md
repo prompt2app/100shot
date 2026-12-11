@@ -26,7 +26,7 @@
 
 ## 下载
 
-到官网下载：**[prompt2app.cn/apps/100shot](https://prompt2app.cn/apps/100shot/)**（[直接下载 100shot-0.1.3.zip](https://prompt2app.cn/downloads/100shot-0.1.3.zip)），解压后把「100shot」拖进「应用程序」。也可以在 [GitHub Releases](https://github.com/prompt2app/100shot/releases) 下载。
+到官网下载：**[prompt2app.cn/apps/100shot](https://prompt2app.cn/apps/100shot/)**（[直接下载 100shot-0.1.4.zip](https://prompt2app.cn/downloads/100shot-0.1.4.zip)），解压后把「100shot」拖进「应用程序」。也可以在 [GitHub Releases](https://github.com/prompt2app/100shot/releases) 下载。
 
 - 支持 macOS 14 及以上，Apple 芯片和 Intel 都能用
 - 第一次截图时按提示打开「屏幕录制」权限（系统设置 → 隐私与安全性 → 屏幕与系统录音）
@@ -89,6 +89,7 @@
 **截图**
 - 区域截图、窗口截图（单击选中窗口）、全屏截图，自带放大镜和取色（按 C 复制颜色）
 - 长截图（滚动截图）：可以自己滚，也可以点「自动滚动」
+- 录屏（⌥V）：录选定区域，可录电脑声音和麦克风，鼠标点击有光圈；录完可以剪掉头尾、导出 GIF、复制后直接粘贴到微信
 - 多窗口截图：按住 Shift 点选多个窗口，拼成一张
 - 截图上次区域、预设尺寸截图、延时截图、截图光标下的窗口
 - 截图识别文字（OCR，支持中英日韩）
@@ -121,6 +122,7 @@
 | 延时截图 | ⌥D |
 | 带壳截图 | ⌥R |
 | 长截图 | ⌥L |
+| 录屏（再按一次停止） | ⌥V |
 | 截图识别文字 | ⌥O |
 | 截图翻译 | ⌥T |
 | 屏幕画板 | ⌥B |

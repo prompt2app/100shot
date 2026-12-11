@@ -24,7 +24,7 @@
 
 ## Download
 
-Download from **[prompt2app.dev/apps/100shot](https://prompt2app.dev/en/apps/100shot/)** ([direct link](https://prompt2app.dev/downloads/100shot-0.1.3.zip)), unzip it and drag the app into Applications. Also available on [GitHub Releases](https://github.com/prompt2app/100shot/releases).
+Download from **[prompt2app.dev/apps/100shot](https://prompt2app.dev/en/apps/100shot/)** ([direct link](https://prompt2app.dev/downloads/100shot-0.1.4.zip)), unzip it and drag the app into Applications. Also available on [GitHub Releases](https://github.com/prompt2app/100shot/releases).
 
 - macOS 14 or later, Apple silicon and Intel
 - On first capture, allow **Screen Recording** in System Settings → Privacy & Security
@@ -84,7 +84,7 @@ On screenshots, it looks like circling things on paper:
 
 ## Features
 
-- **Capture**: region, window (click to select), full screen, magnifier and color picker; scrolling (long) screenshots with auto-scroll; multi-window capture (Shift-click); last region, fixed size, delayed capture; OCR (Chinese, English, Japanese, Korean); screenshot translation (⌥T, built-in macOS translation, offline and free, macOS 15+); pin to screen
+- **Capture**: region, window (click to select), full screen, magnifier and color picker; scrolling (long) screenshots with auto-scroll; screen recording (⌥V) with system audio and microphone, click highlights, trimming and GIF export; multi-window capture (Shift-click); last region, fixed size, delayed capture; OCR (Chinese, English, Japanese, Korean); screenshot translation (⌥T, built-in macOS translation, offline and free, macOS 15+); pin to screen
 - **Annotate**: rectangle, ellipse, diamond, arrow, line, pen, mosaic, numbered markers, text, eraser
 - **Hand-drawn style** (Excalidraw-like): sketchy lines, arrowhead styles, shape fills, opacity
 - **Text themes**: one click applies font, style, color and size (bold headline, sticker label, highlighter, calligraphy, handwriting…)
@@ -104,6 +104,7 @@ On screenshots, it looks like circling things on paper:
 | Delayed capture | ⌥D |
 | Device frame capture | ⌥R |
 | Scrolling capture | ⌥L |
+| Screen recording (press again to stop) | ⌥V |
 | Capture & OCR | ⌥O |
 | Capture & translate | ⌥T |
 | Screen whiteboard | ⌥B |
