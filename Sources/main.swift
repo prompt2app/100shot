@@ -157,6 +157,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         item("设置…", #selector(openSettings), ",", mods: [.command])
         m.addItem(.separator())
         item("关于100shot", #selector(about))
+        item("反馈问题…", #selector(feedback))
         item("退出", #selector(quit), "q", mods: [.command])
         statusItem.menu = m
     }
@@ -198,6 +199,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     @objc private func openFolder() { NSWorkspace.shared.open(Prefs.saveDir) }
     @objc private func openSettings() { SettingsWindow.show() }
     @objc private func quit() { NSApp.terminate(nil) }
+
+    @objc private func feedback() {
+        let v = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? ""
+        P2AFeedback.open(app: "100shot", version: v, lang: "zh")
+    }
 
     @objc private func about() {
         NSApp.activate(ignoringOtherApps: true)
