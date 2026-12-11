@@ -156,7 +156,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         item("打开截图文件夹", #selector(openFolder))
         item("设置…", #selector(openSettings), ",", mods: [.command])
         m.addItem(.separator())
-        item("关于100shot", #selector(about))
+        item("关于 100shot 百截", #selector(about))
         item("反馈问题…", #selector(feedback))
         item("退出", #selector(quit), "q", mods: [.command])
         statusItem.menu = m
@@ -209,7 +209,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         NSApp.activate(ignoringOtherApps: true)
         let v = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? ""
         NSApp.orderFrontStandardAboutPanel(options: [
-            .applicationName: "100shot",
+            .applicationName: "100shot 百截",
             .applicationVersion: v,
             .credits: NSAttributedString(string: "免费开源的 Mac 截图工具：截图标注、自媒体风格文字、贴图、识别文字、长截图、AI 美化。\n内置字体：得意黑、站酷快乐体、站酷庆科黄油体、马善政毛笔、思源黑体（均为 SIL OFL 开源协议）。",
                                          attributes: [.font: NSFont.systemFont(ofSize: 11)]),

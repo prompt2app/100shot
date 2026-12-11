@@ -72,7 +72,7 @@ enum Permission {
         CGRequestScreenCaptureAccess()
         let a = NSAlert()
         a.messageText = "需要「屏幕录制」权限"
-        a.informativeText = "100shot需要屏幕录制权限才能截图。\n请在「系统设置 → 隐私与安全性 → 屏幕与系统录音」里打开「100shot」，然后重新截图（有时需要重启100shot）。"
+        a.informativeText = "100shot（百截）需要屏幕录制权限才能截图。\n请在「系统设置 → 隐私与安全性 → 屏幕与系统录音」里打开「100shot」，然后重新截图（有时需要重启100shot）。"
         a.addButton(withTitle: "打开系统设置")
         a.addButton(withTitle: "稍后")
         NSApp.activate(ignoringOtherApps: true)

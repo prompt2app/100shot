@@ -25,6 +25,6 @@
 	<key>NSHighResolutionCapable</key>
 	<true/>
 	<key>NSScreenCaptureUsageDescription</key>
-	<string>100shot需要屏幕录制权限来截图。</string>
+	<string>100shot（百截）需要屏幕录制权限来截图。</string>
 </dict>
 </plist>
