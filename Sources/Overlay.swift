@@ -123,6 +123,8 @@ final class CaptureSession {
             case .none: break
             }
         }
+        PerfMonitor.context = "截图"
+        PerfMonitor.log("打开截图界面：\(shots.count) 块屏幕 \(PerfMonitor.displaysDescription())")
         NSApp.activate(ignoringOtherApps: true)
         for w in windows { w.orderFrontRegardless() }
         let kv = keyView ?? views.first
@@ -141,6 +143,8 @@ final class CaptureSession {
     }
 
     func end() {
+        PerfMonitor.log("关闭截图界面")
+        PerfMonitor.context = "空闲"
         for w in windows {
             w.orderOut(nil)
             w.contentView = nil
@@ -164,6 +168,7 @@ final class OverlayWindow: NSWindow {
         acceptsMouseMovedEvents = true
         collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary]
         animationBehavior = .none
+        if let cs = screen.colorSpace { colorSpace = cs }   // 和屏幕一致，免得窗口服务器每帧转换色彩
     }
     override var canBecomeKey: Bool { true }
     override var canBecomeMain: Bool { true }
@@ -172,11 +177,12 @@ final class OverlayWindow: NSWindow {
 /// 用闭包绘制的小视图（放大镜、提示条、正在画的标注），坐标和父视图一致
 final class ClosureView: NSView {
     var drawer: ((CGContext) -> Void)?
+    var name = "视图"
     override var isFlipped: Bool { false }
     override func draw(_ dirtyRect: NSRect) {
         guard let ctx = NSGraphicsContext.current?.cgContext else { return }
         ctx.translateBy(x: -frame.minX, y: -frame.minY)
-        drawer?(ctx)
+        PerfMonitor.measureDraw(name, frame.size) { drawer?(ctx) }
     }
     override func hitTest(_ point: NSPoint) -> NSView? { nil }
 }
@@ -259,7 +265,10 @@ final class OverlayView: NSView, NSTextFieldDelegate {
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         // 背景：预先变暗的整屏截图，打开后再也不变
-        imageLayer.contents = OverlayView.dimmed(shot.image) ?? shot.image
+        imageLayer.contentsFormat = .RGBA8Uint
+        holeImage.contentsFormat = .RGBA8Uint
+        let shown = shot.image
+        imageLayer.contents = OverlayView.dimmed(shown) ?? shown
         imageLayer.frame = bounds
         imageLayer.contentsGravity = .resize
         imageLayer.zPosition = -10
@@ -268,7 +277,7 @@ final class OverlayView: NSView, NSTextFieldDelegate {
         holeLayer.masksToBounds = true
         holeLayer.zPosition = -9
         holeLayer.isHidden = true
-        holeImage.contents = shot.image
+        holeImage.contents = shown
         holeImage.contentsGravity = .resize
         holeLayer.addSublayer(holeImage)
         layer?.addSublayer(holeLayer)
@@ -289,6 +298,7 @@ final class OverlayView: NSView, NSTextFieldDelegate {
             for a in self.annotations where a !== self.liveAnno { a.draw(in: ctx, mosaic: self.mosaicImage, mosaicRect: self.bounds) }
         }
         addSubview(annoView)
+        annoView.name = "标注"; liveView.name = "正在画"; magView.name = "放大镜"; hintView.name = "提示"; sizeTagView.name = "尺寸"
         sizeTagView.wantsLayer = true
         sizeTagView.drawer = { [weak self] ctx in self?.drawSizeTag(ctx) }
         addSubview(sizeTagView)
@@ -598,6 +608,11 @@ final class OverlayView: NSView, NSTextFieldDelegate {
         Toast.show(board == .screen ? "画板：随手画，回车复制，Esc 退出" : "随手画，回车复制，Esc 退出")
     }
 
+    #if DEBUG_HOOKS
+    /// 测试用：切到文字工具
+    func testPickText() { if let b = toolButtons[.text] { toolClicked(b) } }
+    #endif
+
     @objc private func toolClicked(_ b: IconButton) {
         commitText()
         let t = Tool(rawValue: b.tag) ?? .none
@@ -732,11 +747,13 @@ final class OverlayView: NSView, NSTextFieldDelegate {
 
     @objc private func doneAction() {
         guard let (img, scale) = finish(effects: true) else { return }
-        Output.copy(img, scale: scale)
-        if Prefs.autoSave, let url = Output.save(img) {
-            Toast.show("已复制，并保存到 \(url.deletingLastPathComponent().lastPathComponent)")
-        } else {
-            Toast.show("已复制到剪贴板")
+        DispatchQueue.main.async {
+            Output.copy(img, scale: scale)
+            if Prefs.autoSave, let url = Output.save(img) {
+                Toast.show("已复制，并保存到 \(url.deletingLastPathComponent().lastPathComponent)")
+            } else {
+                Toast.show("已复制到剪贴板")
+            }
         }
     }
 
@@ -1010,6 +1027,7 @@ final class OverlayView: NSView, NSTextFieldDelegate {
         guard let img = render(effects: effects) else { return nil }
         saveLastRegion()
         session?.end()
+        CATransaction.flush()   // 先让截图界面马上消失，复制、保存放到后面做
         return (img, shot.scale)
     }
 
@@ -1073,6 +1091,14 @@ final class OverlayView: NSView, NSTextFieldDelegate {
         default:
             return selection
         }
+    }
+
+    static func toScreenSpace(_ img: CGImage, _ screen: NSScreen) -> CGImage? {
+        guard let cs = screen.colorSpace?.cgColorSpace, cs != img.colorSpace,
+              let ctx = CGContext(data: nil, width: img.width, height: img.height, bitsPerComponent: 8, bytesPerRow: 0, space: cs,
+                                  bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue) else { return nil }
+        ctx.draw(img, in: CGRect(x: 0, y: 0, width: img.width, height: img.height))
+        return ctx.makeImage()
     }
 
     static func dimmed(_ img: CGImage) -> CGImage? {
@@ -1313,6 +1339,8 @@ final class OverlayView: NSView, NSTextFieldDelegate {
     }
 
     private func updateCursor() {
+        // 正在打字：光标交给输入框自己管（I 形），这边再 set 会和它来回抢，鼠标一动就卡
+        if editField != nil { return }
         if passive { NSCursor.arrow.set(); return }
         guard let s = selection, case .selected = phase else { NSCursor.crosshair.set(); return }
         if tool == .none {
@@ -1653,6 +1681,7 @@ final class OverlayView: NSView, NSTextFieldDelegate {
     }
 
     private func startEditing(_ a: Annotation) {
+        PerfMonitor.context = "截图-打字"
         editAnno = a
         let f = NSTextField(frame: .zero)
         f.isBordered = false
@@ -1704,6 +1733,7 @@ final class OverlayView: NSView, NSTextFieldDelegate {
         guard let a = editAnno, let f = editField else { return }
         let s = (f.currentEditor() as? NSTextView)?.string ?? f.stringValue
         if s != a.text {
+            if PerfMonitor.verbose { PerfMonitor.log("文字变成「\(s)」") }
             a.text = s
             syncEditor()
         }
@@ -1729,6 +1759,7 @@ final class OverlayView: NSView, NSTextFieldDelegate {
         editField?.removeFromSuperview()
         editField = nil
         editAnno = nil
+        PerfMonitor.context = "截图"
         if a.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             annotations.removeAll { $0 === a }
         }

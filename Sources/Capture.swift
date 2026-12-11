@@ -33,7 +33,13 @@ enum Capturer {
             cfg.height = Int(screen.frame.height * scale)
             cfg.showsCursor = Prefs.showCursor
             cfg.captureResolution = .best
+            // 固定普通 8 位、和屏幕同色彩空间：XDR 屏默认可能给高动态范围格式，盖满全屏时
+            // 窗口服务器每帧都要再转换一遍，镜像到外接屏时外接屏明显跟不上
+            cfg.pixelFormat = kCVPixelFormatType_32BGRA
+            cfg.colorSpaceName = screen.colorSpace?.cgColorSpace?.name ?? CGColorSpace.sRGB
+            if #available(macOS 15.0, *) { cfg.captureDynamicRange = .SDR }
             let img = try await SCScreenshotManager.captureImage(contentFilter: filter, configuration: cfg)
+            PerfMonitor.log("截图格式：\(img.width)x\(img.height) \(img.bitsPerComponent)位/通道 \(img.bitsPerPixel)位/像素 色彩 \(img.colorSpace?.name.map { $0 as String } ?? "无") 浮点 \(img.bitmapInfo.contains(.floatComponents))")
             shots.append(ScreenShot(screen: screen, displayID: id, image: img))
         }
         return shots

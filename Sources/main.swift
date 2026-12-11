@@ -12,7 +12,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             guard let r = (n.object as? String)?.split(separator: ",").compactMap({ Double($0) }), r.count == 4, let screen = NSScreen.screens.first else { return }
             LongShotController.startTest(screen: screen, rect: NSRect(x: r[0], y: r[1], width: r[2], height: r[3]))
         }
+        DistributedNotificationCenter.default().addObserver(forName: .init("com.prompt2app.100shot.test-type"), object: nil, queue: .main) { n in
+            AppDelegate.testTyping(rounds: Int(n.object as? String ?? "") ?? 15)
+        }
         #endif
+        PerfMonitor.start()
         Fonts.registerBundled()
         setupMenu()
         registerHotKeys()
@@ -23,6 +27,36 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         // 首次启动就请求屏幕录制权限
         if !CGPreflightScreenCaptureAccess() { CGRequestScreenCaptureAccess() }
     }
+
+    #if DEBUG_HOOKS
+    /// 测试：打开截图界面 → 选区 → 文字工具 → 点一下 → 用搜狗打「nihao 空格」若干轮 → Esc
+    static func testTyping(rounds: Int) {
+        PerfMonitor.log("测试打字开始，辅助功能权限：\(AXIsProcessTrusted())")
+        guard let screen = NSScreen.main else { return }
+        let h = screen.frame.height
+        CaptureSession.start(preselect: .rect(NSRect(x: 300, y: 200, width: 1000, height: 600)))
+        let src = CGEventSource(stateID: .hidSystemState)
+        func key(_ code: CGKeyCode) {
+            guard CaptureSession.current != nil, NSApp.keyWindow is OverlayWindow else { return }   // 截图界面不在前面就不按，免得打到别的程序里
+            CGEvent(keyboardEventSource: src, virtualKey: code, keyDown: true)?.post(tap: .cghidEventTap)
+            CGEvent(keyboardEventSource: src, virtualKey: code, keyDown: false)?.post(tap: .cghidEventTap)
+        }
+        func click(_ p: NSPoint) {
+            let cg = CGPoint(x: p.x, y: h - p.y)
+            CGEvent(mouseEventSource: src, mouseType: .leftMouseDown, mouseCursorPosition: cg, mouseButton: .left)?.post(tap: .cghidEventTap)
+            CGEvent(mouseEventSource: src, mouseType: .leftMouseUp, mouseCursorPosition: cg, mouseButton: .left)?.post(tap: .cghidEventTap)
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) {
+            CaptureSession.current?.views.first?.testPickText()
+            click(NSPoint(x: 500, y: 600))
+            let seq: [CGKeyCode] = [45, 34, 4, 0, 31, 49]   // n i h a o 空格
+            var t = 0.6
+            for _ in 0..<rounds { for k in seq { DispatchQueue.main.asyncAfter(deadline: .now() + t) { key(k) }; t += 0.12 } }
+            DispatchQueue.main.asyncAfter(deadline: .now() + t + 1) { PerfMonitor.log("测试打字结束，按 Esc"); key(53) }
+            DispatchQueue.main.asyncAfter(deadline: .now() + t + 2) { key(53); PerfMonitor.log("测试结束") }
+        }
+    }
+    #endif
 
     private func action(for id: String) -> () -> Void {
         switch id {

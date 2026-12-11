@@ -167,7 +167,20 @@ enum TextRender {
         let size: CGSize
     }
 
+    /// 排版结果缓存：鼠标每动一下都要算文字框位置，不缓存的话每次都要重新取字形轮廓
+    private static var layoutCache: [String: Layout] = [:]
+    private static var layoutOrder: [String] = []
+
     static func layout(_ text: String, font: NSFont) -> Layout {
+        let key = "\(font.fontName)|\(font.pointSize)|\(text)"
+        if let l = layoutCache[key] { return l }
+        let l = makeLayout(text, font: font)
+        layoutCache[key] = l; layoutOrder.append(key)
+        if layoutOrder.count > 200 { layoutCache.removeValue(forKey: layoutOrder.removeFirst()) }
+        return l
+    }
+
+    private static func makeLayout(_ text: String, font: NSFont) -> Layout {
         let lines = text.isEmpty ? [" "] : text.components(separatedBy: "\n")
         let ascent = font.ascender
         let descent = -font.descender
@@ -400,10 +413,41 @@ final class Annotation {
             ctx.clip()
             ctx.draw(mosaic, in: mosaicRect)
         case .text:
-            TextRender.draw(text, font: font, color: color, style: style, topLeft: start, in: ctx)
+            drawTextCached(ctx)
         case .number:
             drawNumber(ctx)
         }
+    }
+
+    /// 文字画好一次就存成图片，后面重画（移动、别的标注变化、打字时其他文字）直接贴图。
+    /// 描边字（爆款、小红书、抖音）每次描边很慢，20 个字要十几毫秒
+    private var textCache: (key: String, image: CGImage, rect: CGRect)?
+
+    private func drawTextCached(_ ctx: CGContext) {
+        let scale = max(1, abs(ctx.userSpaceToDeviceSpaceTransform.a))
+        let f = font
+        let key = "\(text)|\(f.fontName)|\(f.pointSize)|\(style.rawValue)|\(color.description)|\(scale)"
+        let box = TextRender.box(text, font: f, style: style, topLeft: start)
+        if let c = textCache, c.key == key {
+            ctx.draw(c.image, in: c.rect.offsetBy(dx: box.minX, dy: box.minY))
+            return
+        }
+        let m = ceil(f.pointSize * 0.6)   // 描边、投影会超出文字框，留足边
+        let local = CGRect(x: -m, y: -m, width: box.width + m * 2, height: box.height + m * 2)
+        let w = Int(ceil(local.width * scale)), h = Int(ceil(local.height * scale))
+        guard w > 0, h > 0, w * h < 40_000_000,
+              let bctx = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: 0,
+                                   space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else {
+            TextRender.draw(text, font: f, color: color, style: style, topLeft: start, in: ctx)
+            return
+        }
+        bctx.scaleBy(x: scale, y: scale)
+        bctx.translateBy(x: m, y: m)
+        TextRender.draw(text, font: f, color: color, style: style, topLeft: CGPoint(x: 0, y: box.height), in: bctx)
+        guard let img = bctx.makeImage() else { return }
+        let rect = CGRect(x: -m, y: -m, width: CGFloat(w) / scale, height: CGFloat(h) / scale)
+        textCache = (key, img, rect)
+        ctx.draw(img, in: rect.offsetBy(dx: box.minX, dy: box.minY))
     }
 
     /// 序号：圆润的粗数字，5 种样式
