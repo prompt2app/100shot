@@ -248,6 +248,16 @@ final class SettingsWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate {
         fillAIFields()
         y += 10
 
+        section("录屏")
+        check("录电脑里的声音", Prefs.recordSystemAudio, #selector(toggleRecAudio(_:)))
+        check("录麦克风（自己说话）", Prefs.recordMic, #selector(toggleRecMic(_:)))
+        if #unavailable(macOS 15.0), let b = root.subviews.last as? NSButton {
+            b.isEnabled = false
+            b.title = "录麦克风（需要 macOS 15 或更新）"
+        }
+        check("显示鼠标点击光圈", Prefs.recordClicks, #selector(toggleRecClicks(_:)))
+        y += 10
+
         section("其他")
         check("开机自动启动", SMAppService.mainApp.status == .enabled, #selector(toggleLogin(_:)))
 
@@ -293,6 +303,9 @@ final class SettingsWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate {
         recorders.forEach { $0.stop() }
     }
 
+    @objc private func toggleRecAudio(_ b: NSButton) { Prefs.recordSystemAudio = b.state == .on }
+    @objc private func toggleRecMic(_ b: NSButton) { Prefs.recordMic = b.state == .on }
+    @objc private func toggleRecClicks(_ b: NSButton) { Prefs.recordClicks = b.state == .on }
     @objc private func toggleMagnifier(_ b: NSButton) { Prefs.magnifier = b.state == .on }
     @objc private func toggleCursor(_ b: NSButton) { Prefs.showCursor = b.state == .on }
     @objc private func toggleAutoSave(_ b: NSButton) { Prefs.autoSave = b.state == .on }

@@ -24,6 +24,8 @@
 	<true/>
 	<key>NSHighResolutionCapable</key>
 	<true/>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>录屏时录下你的声音（可以在设置里关掉）</string>
 	<key>NSScreenCaptureUsageDescription</key>
 	<string>100shot（百截）需要屏幕录制权限来截图。</string>
 </dict>

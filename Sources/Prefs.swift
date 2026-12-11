@@ -20,6 +20,19 @@ enum Prefs {
     }
 
     /// 点「完成」复制到剪贴板的同时，也存一份到保存目录
+    // 录屏
+    static var recordSystemAudio: Bool {
+        get { d.object(forKey: "recordSystemAudio") as? Bool ?? true }
+        set { d.set(newValue, forKey: "recordSystemAudio") }
+    }
+    static var recordMic: Bool {
+        get { d.bool(forKey: "recordMic") }
+        set { d.set(newValue, forKey: "recordMic") }
+    }
+    static var recordClicks: Bool {
+        get { d.object(forKey: "recordClicks") as? Bool ?? true }
+        set { d.set(newValue, forKey: "recordClicks") }
+    }
     static var autoSave: Bool {
         get { d.bool(forKey: "autoSave") }
         set { d.set(newValue, forKey: "autoSave") }

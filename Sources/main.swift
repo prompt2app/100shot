@@ -69,6 +69,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         case "long": return { CaptureSession.start(intent: .longShot) }
         case "ocr": return { CaptureSession.start(intent: .ocr) }
         case "translate": return { CaptureSession.start(intent: .translate) }
+        case "record": return { ScreenRecorder.toggle() }
         case "board": return { CaptureSession.startBoard(.screen) }
         default: return {}
         }
@@ -144,7 +145,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let sels: [String: Selector] = [
             "capture": #selector(capture), "last": #selector(captureLast), "fixed": #selector(captureFixed),
             "window": #selector(captureWindow), "delay": #selector(captureDelayed), "shell": #selector(captureShell),
-            "long": #selector(captureLong), "ocr": #selector(captureOCR), "translate": #selector(captureTranslate), "board": #selector(screenBoard),
+            "long": #selector(captureLong), "ocr": #selector(captureOCR), "translate": #selector(captureTranslate), "record": #selector(captureRecord), "board": #selector(screenBoard),
         ]
         for def in HotKeys.all {
             let title = def.id == "long" ? "长截图（滚动截图）" : def.title
@@ -186,6 +187,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     @objc private func captureTranslate() { DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { CaptureSession.start(intent: .translate) } }
+    @objc private func captureRecord() { DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { ScreenRecorder.toggle() } }
     @objc private func captureOCR() { DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { CaptureSession.start(intent: .ocr) } }
 
     private func delayedCapture() {
@@ -200,6 +202,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     @objc private func openFolder() { NSWorkspace.shared.open(Prefs.saveDir) }
     @objc private func openSettings() { SettingsWindow.show() }
+
+    /// 程序已经在运行时，再从启动台、Spotlight、访达里打开它：弹出设置窗口（不然看起来像没反应）
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        SettingsWindow.show()
+        return false
+    }
     @objc private func quit() { NSApp.terminate(nil) }
 
     @objc private func feedback() {

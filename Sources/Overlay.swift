@@ -2,7 +2,7 @@ import Cocoa
 import CoreImage
 
 /// 截图入口带的意图：普通截图、选完直接识别文字 / 长截图 / 带壳，或直接截光标下的窗口
-enum CaptureIntent { case normal, ocr, translate, longShot, shell, windowUnderMouse }
+enum CaptureIntent { case normal, ocr, translate, longShot, shell, windowUnderMouse, record }
 
 /// 画板：在当前屏幕上随手画，或者开一块空白黑板/白板
 enum Board { case screen, blackboard, whiteboard }
@@ -401,11 +401,12 @@ final class OverlayView: NSView, NSTextFieldDelegate {
         let ocr = IconButton(image: ToolIcons.ocr, tip: "识别文字（OCR）", target: self, action: #selector(ocrAction))
         let trans = IconButton(symbol: "translate", tip: "截图翻译（系统自带翻译，离线免费）", target: self, action: #selector(translateAction))
         let long = IconButton(image: ToolIcons.longShot, tip: "长截图（滚动截图）", target: self, action: #selector(longAction))
+        let rec = IconButton(symbol: "record.circle", tip: "录屏：录下这个区域（再按一次录屏快捷键停止）", target: self, action: #selector(recordAction))
         let ai = IconButton(image: ToolIcons.ai, tip: "AI 美化：说出需求，AI 帮你美化", target: self, action: #selector(aiAction))
         aiButton = ai
         ai.tint = NSColor(srgbRed: 1, green: 0.8, blue: 0.3, alpha: 1)
         let shellBtn = IconButton(symbol: "macbook.and.iphone", tip: "带壳截图（Mac 窗口 / 浏览器 / 手机外壳）", target: self, action: #selector(shellAction))
-        views += [pin, ocr, trans, long, shellBtn, ai, separator()]
+        views += [pin, trans, ocr, long, rec, shellBtn, ai, separator()]
         undoButton = IconButton(symbol: "arrow.uturn.backward", tip: "撤销 ⌘Z", target: self, action: #selector(undo))
         redoButton = IconButton(symbol: "arrow.uturn.forward", tip: "重做 ⇧⌘Z", target: self, action: #selector(redo))
         let save = IconButton(symbol: "square.and.arrow.down", tip: "保存 ⌘S（按住 ⌥ 另存为）", target: self, action: #selector(saveAction))
@@ -983,6 +984,14 @@ final class OverlayView: NSView, NSTextFieldDelegate {
         let screen = shot.screen
         session?.end()
         LongShotController.start(screen: screen, rect: sel)
+    }
+
+    @objc private func recordAction() {
+        guard let sel = selection else { return }
+        saveLastRegion()
+        let screen = shot.screen
+        session?.end()
+        ScreenRecorder.start(screen: screen, rect: sel)
     }
 
     @objc private func aiAction() {
@@ -1587,6 +1596,7 @@ final class OverlayView: NSView, NSTextFieldDelegate {
         case .translate?: translateAction(); return
         case .shell?: shellAction(); return
         case .longShot?: longAction(); return
+        case .record?: recordAction(); return
         default: break
         }
         layoutControls()

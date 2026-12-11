@@ -75,8 +75,9 @@ enum HotKeys {
     static let longShot = HotKeyDef(id: "long", title: "长截图", defaultKeyCode: kVK_ANSI_L, defaultModifiers: optionKey, defaultDisplay: "⌥L")
     static let ocr = HotKeyDef(id: "ocr", title: "截图识别文字", defaultKeyCode: kVK_ANSI_O, defaultModifiers: optionKey, defaultDisplay: "⌥O")
     static let translate = HotKeyDef(id: "translate", title: "截图翻译", defaultKeyCode: kVK_ANSI_T, defaultModifiers: optionKey, defaultDisplay: "⌥T")
+    static let record = HotKeyDef(id: "record", title: "录屏", defaultKeyCode: kVK_ANSI_V, defaultModifiers: optionKey, defaultDisplay: "⌥V")
     static let board = HotKeyDef(id: "board", title: "屏幕画板", defaultKeyCode: kVK_ANSI_B, defaultModifiers: optionKey, defaultDisplay: "⌥B")
-    static let all = [capture, lastRegion, fixedSize, window, delayed, shell, longShot, ocr, translate, board]
+    static let all = [capture, lastRegion, fixedSize, window, delayed, shell, longShot, record, ocr, translate, board]
 
     /// NSEvent 修饰键 → Carbon 修饰键
     static func carbonModifiers(_ f: NSEvent.ModifierFlags) -> Int {
