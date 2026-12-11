@@ -679,6 +679,8 @@ final class OverlayView: NSView, NSTextFieldDelegate {
     }
 
     @objc private func themeChanged(_ p: NSPopUpButton) {
+        let t0 = CFAbsoluteTimeGetCurrent()
+        defer { let ms = Int((CFAbsoluteTimeGetCurrent() - t0) * 1000); if ms > 20 { PerfMonitor.log("换主题用了 \(ms)ms") } }
         let i = p.indexOfSelectedItem - 1
         guard i >= 0, i < TextTheme.all.count else { return }
         let t = TextTheme.all[i]

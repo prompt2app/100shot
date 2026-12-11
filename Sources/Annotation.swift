@@ -149,15 +149,27 @@ struct TextTheme {
     }
 
     /// 菜单里的预览图：用主题本身的样式写出主题名
+    /// 预览图画一次就存起来（以前是每次重建选项栏、每次弹菜单都重新描边）
+    private static var previewCache: [String: NSImage] = [:]
+
     func preview() -> NSImage {
+        if let img = TextTheme.previewCache[name] { return img }
+        let img = makePreview()
+        TextTheme.previewCache[name] = img
+        return img
+    }
+
+    private func makePreview() -> NSImage {
         let f = Fonts.font(fontIndex, size: 17)
         let box = TextRender.box(name, font: f, style: style, topLeft: .zero)
         let size = NSSize(width: ceil(box.width) + 4, height: ceil(box.height) + 4)
-        return NSImage(size: size, flipped: false) { _ in
-            guard let ctx = NSGraphicsContext.current?.cgContext else { return false }
-            TextRender.draw(name, font: f, color: Palette.colors[color], style: style, topLeft: CGPoint(x: 2, y: size.height - 2), in: ctx)
-            return true
-        }
+        let scale: CGFloat = 2
+        guard let ctx = CGContext(data: nil, width: Int(size.width * scale), height: Int(size.height * scale), bitsPerComponent: 8, bytesPerRow: 0,
+                                  space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return NSImage(size: size) }
+        ctx.scaleBy(x: scale, y: scale)
+        TextRender.draw(name, font: f, color: Palette.colors[color], style: style, topLeft: CGPoint(x: 2, y: size.height - 2), in: ctx)
+        guard let cg = ctx.makeImage() else { return NSImage(size: size) }
+        return NSImage(cgImage: cg, size: size)
     }
 }
 
