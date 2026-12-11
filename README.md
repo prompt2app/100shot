@@ -26,7 +26,7 @@
 
 ## 下载
 
-到官网下载：**[prompt2app.cn/apps/100shot](https://prompt2app.cn/apps/100shot/)**（[直接下载 100shot-0.1.1.zip](https://prompt2app.cn/downloads/100shot-0.1.1.zip)），解压后把「100shot」拖进「应用程序」。也可以在 [GitHub Releases](https://github.com/prompt2app/100shot/releases) 下载。
+到官网下载：**[prompt2app.cn/apps/100shot](https://prompt2app.cn/apps/100shot/)**（[直接下载 100shot-0.1.2.zip](https://prompt2app.cn/downloads/100shot-0.1.2.zip)），解压后把「100shot」拖进「应用程序」。也可以在 [GitHub Releases](https://github.com/prompt2app/100shot/releases) 下载。
 
 - 支持 macOS 14 及以上，Apple 芯片和 Intel 都能用
 - 第一次截图时按提示打开「屏幕录制」权限（系统设置 → 隐私与安全性 → 屏幕与系统录音）
