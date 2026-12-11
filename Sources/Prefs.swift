@@ -110,7 +110,7 @@ enum Prefs {
         set { d.set(newValue, forKey: "arrowHead") }
     }
     static var fill: Int {
-        get { d.integer(forKey: "shapeFill") }
+        get { let v = d.integer(forKey: "shapeFill"); return v > 2 ? 1 : v }   // 老版本存的是 1～5 种底色，统一当成「淡色」
         set { d.set(newValue, forKey: "shapeFill") }
     }
     static var opacity: Double {

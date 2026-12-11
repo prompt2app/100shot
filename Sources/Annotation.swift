@@ -19,15 +19,6 @@ enum Palette {
         NSColor(srgbRed: 1.00, green: 1.00, blue: 1.00, alpha: 1), // 白
         NSColor(srgbRed: 0.08, green: 0.08, blue: 0.09, alpha: 1), // 黑
     ]
-    /// 形状填充底色（类似 Excalidraw 的淡色背景），0 是不填充
-    static let fills: [NSColor] = [
-        .clear,
-        NSColor(srgbRed: 1.00, green: 0.79, blue: 0.79, alpha: 1),
-        NSColor(srgbRed: 0.70, green: 0.95, blue: 0.73, alpha: 1),
-        NSColor(srgbRed: 0.65, green: 0.85, blue: 1.00, alpha: 1),
-        NSColor(srgbRed: 1.00, green: 0.93, blue: 0.60, alpha: 1),
-        NSColor(srgbRed: 1.00, green: 1.00, blue: 1.00, alpha: 1),
-    ]
     static let lineWidths: [CGFloat] = [2, 4, 7]
     static let mosaicWidths: [CGFloat] = [14, 24, 40]
     static let numberRadius: [CGFloat] = [11, 14, 18]
@@ -329,7 +320,7 @@ final class Annotation {
     var sketch = false
     let seed = UInt64.random(in: 1...UInt64.max)
     var arrowHead: ArrowHead = .solid
-    var fill: Int = 0                 // Palette.fills 下标，0 = 不填充
+    var fill: Int = 0                 // 0 不填充，1 淡色（边框色调淡），2 实心（和边框同色）
     var opacity: CGFloat = 1
 
     init(tool: Tool, color: NSColor, width: CGFloat) {
@@ -378,7 +369,9 @@ final class Annotation {
         if faded { ctx.setAlpha(opacity); ctx.beginTransparencyLayer(auxiliaryInfo: nil) }
         defer { if faded { ctx.endTransparencyLayer() } }
 
-        if fill > 0, let fc = Palette.fills[safe: fill], let shape = shapePath() {
+        if fill > 0, let shape = shapePath() {
+            // 填充色跟边框走，不会出现黄框配粉底这种打架的配色
+            let fc = fill == 2 ? color : color.withAlphaComponent(color.alphaComponent * 0.22)
             ctx.saveGState()
             ctx.addPath(shape)
             ctx.setFillColor(fc.cgColor)
@@ -630,7 +623,7 @@ enum NumberStyle: Int, CaseIterable {
 
 enum ArrowHead: Int, CaseIterable {
     case solid = 0, open, triangle, dot, double, none
-    var name: String { ["粗箭头", "开口", "三角", "圆点", "双向", "无"][rawValue] }
+    var name: String { ["粗箭头", "开口", "三角", "圆点", "双向", "直线"][rawValue] }
 }
 
 enum ArrowHeads {

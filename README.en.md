@@ -84,7 +84,7 @@ On screenshots, it looks like circling things on paper:
 
 ## Features
 
-- **Capture**: region, window (click to select), full screen, magnifier and color picker; scrolling (long) screenshots with auto-scroll; screen recording (⌥V) with system audio and microphone, click highlights, trimming and GIF export; multi-window capture (Shift-click); last region, fixed size, delayed capture; OCR (Chinese, English, Japanese, Korean); screenshot translation (⌥T, built-in macOS translation, offline and free, macOS 15+); pin to screen
+- **Capture**: region, window (click to select), full screen, magnifier and color picker; scrolling (long) screenshots with auto-scroll; screen recording (⌥V) with system audio and microphone, click highlights, trimming and GIF export; multi-window capture (Shift-click several windows; Shift-click the desktop to use your wallpaper as the backdrop); last region, fixed size, delayed capture; OCR (Chinese, English, Japanese, Korean); screenshot translation (⌥T, built-in macOS translation, offline and free, macOS 15+); pin to screen
 - **Annotate**: rectangle, ellipse, diamond, arrow, line, pen, mosaic, numbered markers, text, eraser
 - **Hand-drawn style** (Excalidraw-like): sketchy lines, arrowhead styles, shape fills, opacity
 - **Text themes**: one click applies font, style, color and size (bold headline, sticker label, highlighter, calligraphy, handwriting…)

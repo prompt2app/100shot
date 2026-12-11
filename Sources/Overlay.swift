@@ -255,6 +255,14 @@ final class OverlayView: NSView, NSTextFieldDelegate {
     private let optionsBar = HUDPanel(frame: .zero)
     private let topBar = HUDPanel(frame: .zero)
     private var toolButtons: [Tool: IconButton] = [:]
+    private weak var shapeButton: IconButton?
+    /// 「形状」按钮当前是哪种（记住上次用的）
+    private var shapeTool: Tool = Tool(rawValue: UserDefaults.standard.integer(forKey: "shapeTool")).flatMap { [.rect, .ellipse, .diamond].contains($0) ? $0 : nil } ?? .rect
+    static func shapeSymbol(_ t: Tool) -> String { t == .ellipse ? "circle" : t == .diamond ? "diamond" : "square" }
+    private func syncToolButtons() {
+        for (_, b) in toolButtons { b.isOn = false }
+        toolButtons[tool]?.isOn = true
+    }
     private var undoButton: IconButton!
     private var redoButton: IconButton!
     private let sizeLabel = hudLabel("0 × 0", size: 12)
@@ -377,12 +385,10 @@ final class OverlayView: NSView, NSTextFieldDelegate {
     // MARK: 工具栏
 
     private func buildToolbar() {
+        // 矩形、椭圆、菱形合成一个「形状」按钮（下面选项条里切换）；直线就是箭头选「直线」样式
         let tools: [(Tool, String, String)] = [
-            (.rect, "square", "矩形"),
-            (.ellipse, "circle", "椭圆"),
-            (.arrow, "arrow.up.right", "箭头"),
-            (.line, "line.diagonal", "直线"),
-            (.diamond, "diamond", "菱形"),
+            (shapeTool, OverlayView.shapeSymbol(shapeTool), "形状（矩形 / 椭圆 / 菱形）"),
+            (.arrow, "arrow.up.right", "箭头 / 直线"),
             (.pen, "pencil.and.scribble", "画笔"),
             (.text, "textformat", "文字"),
             (.mosaic, "checkerboard.rectangle", "马赛克"),
@@ -391,22 +397,23 @@ final class OverlayView: NSView, NSTextFieldDelegate {
         ]
         var views: [NSView] = []
         for (t, sym, tip) in tools {
-            let b = IconButton(symbol: sym, tip: tip, target: self, action: #selector(toolClicked(_:)))
+            let b = t == shapeTool ? IconButton(image: ToolIcons.shapes, tip: tip, target: self, action: #selector(toolClicked(_:)))
+                                   : IconButton(symbol: sym, tip: tip, target: self, action: #selector(toolClicked(_:)))
             b.tag = t.rawValue
             toolButtons[t] = b
+            if t == shapeTool { shapeButton = b }
             views.append(b)
         }
         views.append(separator())
         let pin = IconButton(symbol: "pin", tip: "贴到屏幕", target: self, action: #selector(pinAction))
         let ocr = IconButton(image: ToolIcons.ocr, tip: "识别文字（OCR）", target: self, action: #selector(ocrAction))
         let trans = IconButton(symbol: "translate", tip: "截图翻译（系统自带翻译，离线免费）", target: self, action: #selector(translateAction))
-        let long = IconButton(image: ToolIcons.longShot, tip: "长截图（滚动截图）", target: self, action: #selector(longAction))
-        let rec = IconButton(symbol: "record.circle", tip: "录屏：录下这个区域（再按一次录屏快捷键停止）", target: self, action: #selector(recordAction))
         let ai = IconButton(image: ToolIcons.ai, tip: "AI 美化：说出需求，AI 帮你美化", target: self, action: #selector(aiAction))
         aiButton = ai
         ai.tint = NSColor(srgbRed: 1, green: 0.8, blue: 0.3, alpha: 1)
-        let shellBtn = IconButton(symbol: "macbook.and.iphone", tip: "带壳截图（Mac 窗口 / 浏览器 / 手机外壳）", target: self, action: #selector(shellAction))
-        views += [pin, trans, ocr, long, rec, shellBtn, ai, separator()]
+        // 不常用的收进「更多」：长截图、录屏、带壳截图
+        let more = IconButton(symbol: "ellipsis.circle", tip: "更多：长截图、录屏、带壳截图", target: self, action: #selector(moreAction(_:)))
+        views += [pin, trans, ocr, ai, more, separator()]
         undoButton = IconButton(symbol: "arrow.uturn.backward", tip: "撤销 ⌘Z", target: self, action: #selector(undo))
         redoButton = IconButton(symbol: "arrow.uturn.forward", tip: "重做 ⇧⌘Z", target: self, action: #selector(redo))
         let save = IconButton(symbol: "square.and.arrow.down", tip: "保存 ⌘S（按住 ⌥ 另存为）", target: self, action: #selector(saveAction))
@@ -462,12 +469,21 @@ final class OverlayView: NSView, NSTextFieldDelegate {
             views.append(theme)
             views.append(separator())
             views.append(hudLabel("样式"))
-            for s in TextStyle.allCases {
+            // 样式按钮排成上下两排（九宫格那样），工具条短一些
+            let chips = TextStyle.allCases.map { s -> StyleChip in
                 let chip = StyleChip(style: s, target: self, action: #selector(styleClicked(_:)))
-                chip.color = Palette.colors[colorIndex]
+                chip.plain = true
                 chip.isOn = s == textStyle
-                views.append(chip)
+                return chip
             }
+            let cols = (chips.count + 1) / 2
+            let cw: CGFloat = 52, ch: CGFloat = 20, gap: CGFloat = 3
+            let grid = NSView(frame: NSRect(x: 0, y: 0, width: CGFloat(cols) * cw + CGFloat(cols - 1) * gap, height: ch * 2 + gap))
+            for (i, chip) in chips.enumerated() {
+                chip.frame = NSRect(x: CGFloat(i % cols) * (cw + gap), y: i < cols ? ch + gap : 0, width: cw, height: ch)
+                grid.addSubview(chip)
+            }
+            views.append(grid)
             views.append(separator())
             let pop = NSPopUpButton(frame: NSRect(x: 0, y: 0, width: 120, height: 24), pullsDown: false)
             pop.controlSize = .small
@@ -504,14 +520,23 @@ final class OverlayView: NSView, NSTextFieldDelegate {
                 views += [seg, separator()]
             }
             if [.rect, .ellipse, .diamond].contains(tool) {
+                let shapes: [Tool] = [.rect, .ellipse, .diamond]
+                let seg = NSSegmentedControl(images: shapes.map { NSImage(systemSymbolName: OverlayView.shapeSymbol($0), accessibilityDescription: nil)! }, trackingMode: .selectOne, target: self, action: #selector(shapeChanged(_:)))
+                seg.controlSize = .small
+                seg.selectedSegment = shapes.firstIndex(of: tool) ?? 0
+                seg.appearance = NSAppearance(named: .darkAqua)
+                for (i, n) in ["矩形", "椭圆", "菱形"].enumerated() { seg.setToolTip(n, forSegment: i) }
+                seg.sizeToFit()
+                views += [seg, separator()]
                 views.append(hudLabel("填充"))
-                for (i, c) in Palette.fills.enumerated() {
-                    let dot = ColorDot(color: i == 0 ? NSColor(white: 1, alpha: 0.15) : c, target: self, action: #selector(fillClicked(_:)))
-                    dot.tag = i
-                    dot.isOn = i == Prefs.fill
-                    dot.toolTip = i == 0 ? "不填充" : "填充底色"
-                    views.append(dot)
-                }
+                let fillSeg = NSSegmentedControl(labels: ["无", "淡色", "实心"], trackingMode: .selectOne, target: self, action: #selector(fillChanged(_:)))
+                fillSeg.controlSize = .small
+                fillSeg.selectedSegment = min(2, max(0, Prefs.fill))
+                fillSeg.appearance = NSAppearance(named: .darkAqua)
+                fillSeg.setToolTip("跟边框同色、调淡", forSegment: 1)
+                fillSeg.setToolTip("跟边框同色", forSegment: 2)
+                fillSeg.sizeToFit()
+                views.append(fillSeg)
                 views.append(separator())
             }
             if tool.sketchable {
@@ -559,7 +584,7 @@ final class OverlayView: NSView, NSTextFieldDelegate {
                 views.append(dot)
             }
         }
-        layoutRow(views, in: optionsBar, height: 36, padding: 8, spacing: 4)
+        layoutRow(views, in: optionsBar, height: tool == .text ? 52 : 36, padding: 8, spacing: 4)
         optionsBar.isHidden = false
     }
 
@@ -622,7 +647,7 @@ final class OverlayView: NSView, NSTextFieldDelegate {
         tool = .pen
         if board == .blackboard && [7, 3, 4].contains(colorIndex) { colorIndex = 6 }
         if board == .whiteboard && [6, 1].contains(colorIndex) { colorIndex = 7 }
-        for (k, btn) in toolButtons { btn.isOn = k == tool }
+        syncToolButtons()
         optionsBar.isHidden = true
         rebuildOptionsBar()
         layoutControls()
@@ -635,13 +660,42 @@ final class OverlayView: NSView, NSTextFieldDelegate {
     func testPickText() { if let b = toolButtons[.text] { toolClicked(b) } }
     #endif
 
+    @objc private func shapeChanged(_ seg: NSSegmentedControl) {
+        let t: Tool = [.rect, .ellipse, .diamond][max(0, seg.selectedSegment)]
+        toolButtons[shapeTool] = nil
+        shapeTool = t
+        UserDefaults.standard.set(t.rawValue, forKey: "shapeTool")
+        tool = t
+        if let b = shapeButton {
+            b.tag = t.rawValue
+            toolButtons[t] = b
+        }
+        syncToolButtons()
+        window?.makeFirstResponder(self)
+    }
+
+    @objc private func moreAction(_ b: IconButton) {
+        let m = NSMenu()
+        m.autoenablesItems = false
+        for (title, sym, def, sel) in [("长截图", "arrow.up.and.down.text.horizontal", HotKeys.longShot, #selector(longAction)),
+                                        ("录屏", "record.circle", HotKeys.record, #selector(recordAction)),
+                                        ("带壳截图", "macbook.and.iphone", HotKeys.shell, #selector(shellAction))] {
+            let it = NSMenuItem(title: def.disabled ? title : "\(title)    \(def.display)", action: sel, keyEquivalent: "")
+            it.target = self
+            it.image = NSImage(systemSymbolName: sym, accessibilityDescription: nil)
+            m.addItem(it)
+        }
+        m.appearance = NSAppearance(named: .darkAqua)
+        m.popUp(positioning: nil, at: NSPoint(x: 0, y: b.bounds.height + 4), in: b)
+    }
+
     @objc private func toolClicked(_ b: IconButton) {
         commitText()
         let t = Tool(rawValue: b.tag) ?? .none
         tool = (tool == t) ? .none : t
         aiMode = false
         aiButton?.isOn = false
-        for (k, btn) in toolButtons { btn.isOn = k == tool }
+        syncToolButtons()
         optionsBar.isHidden = true
         rebuildOptionsBar()
         layoutControls()
@@ -671,8 +725,8 @@ final class OverlayView: NSView, NSTextFieldDelegate {
         window?.makeFirstResponder(self)
     }
 
-    @objc private func fillClicked(_ b: ColorDot) {
-        Prefs.fill = b.tag
+    @objc private func fillChanged(_ seg: NSSegmentedControl) {
+        Prefs.fill = seg.selectedSegment
         rebuildOptionsBar()
         window?.makeFirstResponder(self)
     }

@@ -119,6 +119,8 @@ final class StyleChip: NSButton {
     let style: TextStyle
     var color: NSColor = .red { didSet { needsDisplay = true } }
     var isOn = false { didSet { needsDisplay = true } }
+    /// 朴素样式：只写样式名，和「小 中 大」那种分段按钮一个样子（不预览颜色和描边）
+    var plain = false { didSet { needsDisplay = true } }
     init(style: TextStyle, target: AnyObject?, action: Selector) {
         self.style = style
         let w = max(40, CGFloat(style.name.count) * 13 + 14)
@@ -133,6 +135,16 @@ final class StyleChip: NSButton {
     // 按钮默认是翻转坐标，文字路径按 y 向上画，这里改回来，否则字是倒的
     override var isFlipped: Bool { false }
     override func draw(_ dirtyRect: NSRect) {
+        if plain {
+            let bg = NSBezierPath(roundedRect: bounds, xRadius: 5, yRadius: 5)
+            (isOn ? NSColor(srgbRed: 0.04, green: 0.45, blue: 0.95, alpha: 1) : NSColor(white: 1, alpha: 0.08)).setFill()
+            bg.fill()
+            let a: [NSAttributedString.Key: Any] = [.font: NSFont.systemFont(ofSize: 12, weight: isOn ? .semibold : .regular), .foregroundColor: NSColor(white: isOn ? 1 : 0.88, alpha: 1)]
+            let t = NSAttributedString(string: style.name, attributes: a)
+            let sz = t.size()
+            t.draw(at: NSPoint(x: bounds.midX - sz.width / 2, y: bounds.midY - sz.height / 2))
+            return
+        }
         let bg = NSBezierPath(roundedRect: bounds, xRadius: 5, yRadius: 5)
         NSColor(white: isOn ? 0.45 : 0.28, alpha: 1).setFill()
         bg.fill()
@@ -239,6 +251,13 @@ enum ToolIcons {
     }
 
     /// 长截图：上下两张拼起来的页面，下面一张带向下箭头
+    /// 形状：方块和圆圈叠在一起（表示矩形、椭圆、菱形都在这里）
+    static let shapes = make { _ in
+        roundRect(NSRect(x: 2.5, y: 2.5, width: 10.5, height: 10.5), 2.5)
+        let c = NSBezierPath(ovalIn: NSRect(x: 7.5, y: 7.5, width: 10, height: 10))
+        c.lineWidth = 1.5
+        c.stroke()
+    }
     static let longShot = make { _ in
         roundRect(NSRect(x: 5, y: 3, width: 10, height: 6.2), 1.8)
         roundRect(NSRect(x: 5, y: 10.8, width: 10, height: 6.2), 1.8)
