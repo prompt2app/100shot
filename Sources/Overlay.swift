@@ -168,7 +168,9 @@ final class OverlayWindow: NSWindow {
         acceptsMouseMovedEvents = true
         collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary]
         animationBehavior = .none
-        if let cs = screen.colorSpace { colorSpace = cs }   // 和屏幕一致，免得窗口服务器每帧转换色彩
+        // 用标准 sRGB：截图本身是 sRGB，画布也是 sRGB，画字、贴图都不用逐像素转换色彩。
+        // 设成屏幕自带的「Color LCD」配置时，打一个字重画要 20–40ms
+        colorSpace = .sRGB
     }
     override var canBecomeKey: Bool { true }
     override var canBecomeMain: Bool { true }
@@ -295,7 +297,10 @@ final class OverlayView: NSView, NSTextFieldDelegate {
         annoView.wantsLayer = true
         annoView.drawer = { [weak self] ctx in
             guard let self else { return }
-            for a in self.annotations where a !== self.liveAnno { a.draw(in: ctx, mosaic: self.mosaicImage, mosaicRect: self.bounds) }
+            // 有马赛克标注才去生成整屏马赛克图（第一次生成要几十毫秒）
+            let needMosaic = self.annotations.contains { $0.tool == .mosaic }
+            let mosaic = needMosaic ? self.mosaicImage : nil
+            for a in self.annotations where a !== self.liveAnno { a.draw(in: ctx, mosaic: mosaic, mosaicRect: self.bounds) }
         }
         addSubview(annoView)
         annoView.name = "标注"; liveView.name = "正在画"; magView.name = "放大镜"; hintView.name = "提示"; sizeTagView.name = "尺寸"
