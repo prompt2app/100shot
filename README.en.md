@@ -19,6 +19,7 @@
 - **Device frames**: MacBook, iPhone, iPad and browser frames with real proportions
 - **Blackboard**: an Excalidraw-like hand-drawn canvas for flowcharts, arrows and lines; or freeze the screen and draw on it
 - **AI image editing**: say what you want (typing or voice) and AI restyles the screenshot
+- **AI layer splitting**: turn subjects into draggable layers; with Gemini, try separating poster text, icons and decorations
 
 ![100shot](docs/screenshots/cover.jpg)
 
@@ -121,6 +122,18 @@ Type or say what you want: a nicer background, a cover image, sharper text, or a
 1. First time, click the gear and enter your own API key — it stays on your Mac
 2. Generate 1–4 images, compare each with the original, then copy, save or pin it. Each image is a separate request billed by your provider.
 3. To preview different interiors, choose “打开图片做 AI 美化…” in the menu bar and select a room photo. The “装修风格” preset defaults to four separate renders: modern minimal, natural wood, soft cream and French-inspired.
+
+### AI layer splitting
+
+![The poster canvas on the left and thumbnails for the title, subtitle, logo, decoration and background on the right](docs/screenshots/ai-layers.jpg)
+
+The sidebar shows how many layers were found, with a name and thumbnail for each. The example shows four movable layers and one fixed background.
+
+1. Press `⌥A`, select an area, then choose **AI → 拆分图层 (Split Layers)**. No need to generate an edited image first. For an existing photo, open it from the menu bar with “打开图片做 AI 美化…” and choose “拆图层”.
+2. Use foreground splitting for people and objects, or try design element splitting for posters with Gemini.
+3. Select a layer in the sidebar or click it on the canvas. Drag it, reset its position if needed, then save the composite.
+
+Text layers can be moved but not retyped. Filling the background calls your configured AI provider and may incur charges.
 
 ### Blackboard and screen drawing
 **Draw while you explain — the key point stands out.** `⌥B`
