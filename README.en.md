@@ -32,6 +32,49 @@ Download from **[prompt2app.dev/apps/100shot](https://prompt2app.dev/en/apps/100
 
 ## How to use
 
+### AI image editing — just say it
+**Say one sentence, and the image is done.** `⌥A` `AI`
+
+![AI image editing — just say it](docs/screenshots/ai.jpg)
+
+![AI image editing — just say it](docs/screenshots/ai-config.jpg)
+
+Type or say what you want: a nicer background, a cover image, sharper text, or a device mockup. Works with Gemini, Alibaba Qwen Image, Doubao Seedream and OpenAI-compatible APIs.
+
+1. First time, click the gear and enter your own API key — it stays on your Mac
+2. Generate 1–4 images, compare each with the original, then copy, save or pin it. Each image is a separate request billed by your provider.
+3. To preview different interiors, choose “打开图片做 AI 美化…” in the menu bar and select a room photo. The “装修风格” preset defaults to four separate renders: modern minimal, natural wood, soft cream and French-inspired.
+
+### Blackboard and screen drawing
+**Draw while you explain — the key point stands out.** `⌥B`
+
+![Blackboard and screen drawing](docs/screenshots/blackboard.png)
+
+Freeze the screen and draw right on it to point things out while explaining or recording. A blank blackboard or whiteboard is also in the menu bar.
+
+1. Return copies when you're done, Esc quits
+
+### A hand-drawn board like Excalidraw
+**Just draw — it comes out hand-drawn.** `Hand-drawn`
+
+![A hand-drawn board like Excalidraw](docs/screenshots/sketch-board.jpg)
+
+Tick “Hand-drawn” and rectangles, ellipses, diamonds, arrows and lines all get a sketchy look. Arrows come in 6 styles and shapes can be filled and made translucent — great for flowcharts.
+
+1. Drag the eraser over anything to remove it
+
+### AI layer splitting
+
+![The poster canvas on the left and thumbnails for the title, subtitle, logo, decoration and background on the right](docs/screenshots/ai-layers.jpg)
+
+The sidebar shows how many layers were found, with a name and thumbnail for each. The example shows four movable layers and one fixed background.
+
+1. Press `⌥A`, select an area, then choose **AI → 拆分图层 (Split Layers)**. No need to generate an edited image first. For an existing photo, open it from the menu bar with “打开图片做 AI 美化…” and choose “拆图层”.
+2. Use foreground splitting for people and objects, or try design element splitting for posters with Gemini.
+3. Select a layer in the sidebar or click it on the canvas. Drag it, reset its position if needed, then save the composite.
+
+Text layers can be moved but not retyped. Filling the background calls your configured AI provider and may incur charges.
+
 ### Capture and annotate
 **Select, mark it up, press Return to copy.** `⌥A`
 
@@ -109,49 +152,6 @@ After starting a capture, hold Shift and click windows one by one to combine the
 Wrap your screenshot in a Mac window, browser, MacBook, iPhone or iPad frame in one click, at real proportions, with a transparent background by default.
 
 1. Or choose More → Device frame after capturing
-
-### AI image editing — just say it
-**Say one sentence, and the image is done.** `⌥A` `AI`
-
-![AI image editing — just say it](docs/screenshots/ai.jpg)
-
-![AI image editing — just say it](docs/screenshots/ai-config.jpg)
-
-Type or say what you want: a nicer background, a cover image, sharper text, or a device mockup. Works with Gemini, Alibaba Qwen Image, Doubao Seedream and OpenAI-compatible APIs.
-
-1. First time, click the gear and enter your own API key — it stays on your Mac
-2. Generate 1–4 images, compare each with the original, then copy, save or pin it. Each image is a separate request billed by your provider.
-3. To preview different interiors, choose “打开图片做 AI 美化…” in the menu bar and select a room photo. The “装修风格” preset defaults to four separate renders: modern minimal, natural wood, soft cream and French-inspired.
-
-### AI layer splitting
-
-![The poster canvas on the left and thumbnails for the title, subtitle, logo, decoration and background on the right](docs/screenshots/ai-layers.jpg)
-
-The sidebar shows how many layers were found, with a name and thumbnail for each. The example shows four movable layers and one fixed background.
-
-1. Press `⌥A`, select an area, then choose **AI → 拆分图层 (Split Layers)**. No need to generate an edited image first. For an existing photo, open it from the menu bar with “打开图片做 AI 美化…” and choose “拆图层”.
-2. Use foreground splitting for people and objects, or try design element splitting for posters with Gemini.
-3. Select a layer in the sidebar or click it on the canvas. Drag it, reset its position if needed, then save the composite.
-
-Text layers can be moved but not retyped. Filling the background calls your configured AI provider and may incur charges.
-
-### Blackboard and screen drawing
-**Draw while you explain — the key point stands out.** `⌥B`
-
-![Blackboard and screen drawing](docs/screenshots/blackboard.png)
-
-Freeze the screen and draw right on it to point things out while explaining or recording. A blank blackboard or whiteboard is also in the menu bar.
-
-1. Return copies when you're done, Esc quits
-
-### A hand-drawn board like Excalidraw
-**Just draw — it comes out hand-drawn.** `Hand-drawn`
-
-![A hand-drawn board like Excalidraw](docs/screenshots/sketch-board.jpg)
-
-Tick “Hand-drawn” and rectangles, ellipses, diamonds, arrows and lines all get a sketchy look. Arrows come in 6 styles and shapes can be filled and made translucent — great for flowcharts.
-
-1. Drag the eraser over anything to remove it
 
 ### OCR and translation
 **Copy the text out of an image, and translate it.** `⌥O` `⌥T`
