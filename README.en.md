@@ -24,7 +24,7 @@
 
 ## Download
 
-Download from **[prompt2app.dev/apps/100shot](https://prompt2app.dev/en/apps/100shot/)** ([direct link](https://prompt2app.dev/downloads/100shot-0.1.5.zip)), unzip it and drag the app into Applications. Also available on [GitHub Releases](https://github.com/prompt2app/100shot/releases).
+Download from **[prompt2app.dev/apps/100shot](https://prompt2app.dev/en/apps/100shot/)** ([direct link](https://prompt2app.dev/downloads/100shot-0.1.6.zip)), unzip it and drag the app into Applications. Also available on [GitHub Releases](https://github.com/prompt2app/100shot/releases).
 
 - macOS 14 or later, Apple silicon and Intel
 - On first capture, allow **Screen Recording** in System Settings → Privacy & Security
@@ -119,7 +119,8 @@ Wrap your screenshot in a Mac window, browser, MacBook, iPhone or iPad frame in 
 Type or say what you want: a nicer background, a cover image, sharper text, or a device mockup. Works with Gemini, Alibaba Qwen Image, Doubao Seedream and OpenAI-compatible APIs.
 
 1. First time, click the gear and enter your own API key — it stays on your Mac
-2. Compare the original and the result, then copy, save or pin it to the screen
+2. Generate 1–4 images, compare each with the original, then copy, save or pin it. Each image is a separate request billed by your provider.
+3. To preview different interiors, choose “打开图片做 AI 美化…” in the menu bar and select a room photo. The “装修风格” preset defaults to four separate renders: modern minimal, natural wood, soft cream and French-inspired.
 
 ### Blackboard and screen drawing
 **Draw while you explain — the key point stands out.** `⌥B`

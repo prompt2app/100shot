@@ -26,7 +26,7 @@
 
 ## 下载
 
-到官网下载：**[prompt2app.cn/apps/100shot](https://prompt2app.cn/apps/100shot/)**（[直接下载 100shot-0.1.5.zip](https://prompt2app.cn/downloads/100shot-0.1.5.zip)），解压后把「100shot」拖进「应用程序」。也可以在 [GitHub Releases](https://github.com/prompt2app/100shot/releases) 下载。
+到官网下载：**[prompt2app.cn/apps/100shot](https://prompt2app.cn/apps/100shot/)**（[直接下载 100shot-0.1.6.zip](https://prompt2app.cn/downloads/100shot-0.1.6.zip)），解压后把「100shot」拖进「应用程序」。也可以在 [GitHub Releases](https://github.com/prompt2app/100shot/releases) 下载。
 
 - 支持 macOS 14 及以上，Apple 芯片和 Intel 都能用
 - 第一次截图时按提示打开「屏幕录制」权限（系统设置 → 隐私与安全性 → 屏幕与系统录音）
@@ -121,7 +121,8 @@
 打字或用语音说需求：换精美背景、做成封面、变清晰、放进设备里展示。支持 Gemini、阿里云通义千问图像、豆包 Seedream 和 OpenAI 兼容接口。
 
 1. 第一次用点齿轮填自己的 API Key，只存在本机
-2. 可以切换原图和效果对比，满意了复制、保存或贴到屏幕
+2. 可以选择生成 1～4 张，逐张和原图对比，再复制、保存或贴到屏幕。每张单独调用所选接口，按服务商规则计费。
+3. 想看毛坯房的不同装修效果，从菜单栏选择「打开图片做 AI 美化…」，选好照片后点「装修风格」，默认生成现代简约、原木自然、奶油风和轻法式四张独立效果图。
 
 ### 黑板和屏幕画板
 **边讲边画，重点一目了然。** `⌥B`

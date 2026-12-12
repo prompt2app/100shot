@@ -155,6 +155,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         item("空白白板", #selector(whiteboard))
         m.addItem(.separator())
         item("打开图片标注…", #selector(openImage))
+        item("打开图片做 AI 美化…", #selector(openAIImage))
         item("打开截图文件夹", #selector(openFolder))
         item("设置…", #selector(openSettings), ",", mods: [.command])
         m.addItem(.separator())
@@ -176,14 +177,30 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     @objc private func captureShell() { DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { CaptureSession.start(intent: .shell) } }
 
     @objc private func openImage() {
+        guard let img = chooseImage() else { return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { CaptureSession.startEditing(image: img) }
+    }
+
+    @objc private func openAIImage() {
+        guard let img = chooseImage() else { return }
+        AIWindow.open(img, scale: 1)
+    }
+
+    private func chooseImage() -> CGImage? {
         NSApp.activate(ignoringOtherApps: true)
         let panel = NSOpenPanel()
         panel.allowedContentTypes = [.image]
         panel.allowsMultipleSelection = false
-        guard panel.runModal() == .OK, let url = panel.url,
-              let src = CGImageSourceCreateWithURL(url as CFURL, nil),
-              let img = CGImageSourceCreateImageAtIndex(src, 0, nil) else { return }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { CaptureSession.startEditing(image: img) }
+        guard panel.runModal() == .OK, let url = panel.url else { return nil }
+        guard let src = CGImageSourceCreateWithURL(url as CFURL, nil),
+              let img = CGImageSourceCreateThumbnailAtIndex(src, 0, [
+                  kCGImageSourceCreateThumbnailFromImageAlways: true,
+                  kCGImageSourceCreateThumbnailWithTransform: true,
+              ] as CFDictionary) else {
+            Toast.show("无法打开这张图片")
+            return nil
+        }
+        return img
     }
 
     @objc private func captureTranslate() { DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { CaptureSession.start(intent: .translate) } }

@@ -42,15 +42,22 @@ enum AIProvider: String, CaseIterable {
 enum AIClient {
     typealias APIError = GeminiClient.APIError
 
-    static func edit(png: Data, prompt: String, width: Int, height: Int) async throws -> Data {
+    struct Configuration {
+        let provider = Prefs.aiProvider
         let key = Prefs.aiKey.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !key.isEmpty else { throw APIError(message: "请先填写 API Key") }
-        var base = Prefs.aiBaseURL.trimmingCharacters(in: .whitespacesAndNewlines)
-        while base.hasSuffix("/") { base.removeLast() }
+        let base = Prefs.aiBaseURL.trimmingCharacters(in: .whitespacesAndNewlines)
         let model = Prefs.aiModel.trimmingCharacters(in: .whitespacesAndNewlines)
-        switch Prefs.aiProvider {
+    }
+
+    static func edit(png: Data, prompt: String, width: Int, height: Int, config: Configuration) async throws -> Data {
+        let key = config.key
+        guard !key.isEmpty else { throw APIError(message: "请先填写 API Key") }
+        var base = config.base
+        while base.hasSuffix("/") { base.removeLast() }
+        let model = config.model
+        switch config.provider {
         case .gemini:
-            return try await GeminiClient.edit(png: png, prompt: prompt, aspect: GeminiClient.closestAspect(width: width, height: height))
+            return try await GeminiClient.edit(png: png, prompt: prompt, aspect: GeminiClient.closestAspect(width: width, height: height), base: base, key: key, model: model)
         case .qwen:
             // 通义千问图像编辑：输入图边长 384～3072
             let img = limit(png, maxSide: 3072)
@@ -179,12 +186,8 @@ enum GeminiClient {
         return aspects.min { abs(log($0.1 / r)) < abs(log($1.1 / r)) }!.0
     }
 
-    static func edit(png: Data, prompt: String, aspect: String) async throws -> Data {
-        let key = Prefs.aiKey.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !key.isEmpty else { throw APIError(message: "请先填写 API Key") }
-        var base = Prefs.aiBaseURL.trimmingCharacters(in: .whitespacesAndNewlines)
-        while base.hasSuffix("/") { base.removeLast() }
-        guard let url = URL(string: "\(base)/v1beta/models/\(Prefs.aiModel):generateContent") else {
+    static func edit(png: Data, prompt: String, aspect: String, base: String, key: String, model: String) async throws -> Data {
+        guard let url = URL(string: "\(base)/v1beta/models/\(model):generateContent") else {
             throw APIError(message: "接口地址不正确")
         }
         var req = URLRequest(url: url, timeoutInterval: 240)
@@ -242,7 +245,18 @@ enum AIPresets {
         // 去掉自动补的那段「原样保留」，界面上只显示要求本身
         p.replacingOccurrences(of: keep, with: "").trimmingCharacters(in: .whitespacesAndNewlines)
     }
-    static func full(_ p: String) -> String { p.contains(keep) ? p : p + (p.hasSuffix("。") ? "" : "。") + keep }
+    static let room = "保留原照片的户型、门窗位置、房间比例和拍摄视角，将毛坯房改成写实的装修效果照片。不要加文字、水印或拼图。"
+    static let roomStyles = ["现代简约", "原木自然", "奶油风", "轻法式"]
+
+    static func requests(for prompt: String, count: Int, room: Bool) -> [(title: String, prompt: String)] {
+        if room {
+            return roomStyles.prefix(count).map { ($0, "\(prompt) 装修风格：\($0)。只输出一张完整照片。") }
+        }
+        let text = items.contains { $0.1 == prompt } ? "\(prompt)\(keep)" : prompt
+        return (0..<count).map { i in
+            ("方案 \(i + 1)", count == 1 ? text : "\(text) 这是第 \(i + 1) 个独立方案，请做有区分度的风格或细节变化，只输出一张完整图片，不要拼图。")
+        }
+    }
 }
 
 // MARK: - 百截风格的小控件（炭灰深色，和截图工具栏一致）
@@ -377,18 +391,40 @@ private func roundedBox(_ v: NSView, radius: CGFloat = 12, fill: NSColor = AISty
     if border { v.layer?.borderColor = AIStyle.line.cgColor; v.layer?.borderWidth = 1 }
 }
 
+/// 菜单栏应用没有「编辑」菜单时，由提示词输入框处理 ⌘A。
+private final class AIPromptView: NSTextView {
+    override func performKeyEquivalent(with event: NSEvent) -> Bool {
+        guard window?.firstResponder === self,
+              event.modifierFlags.intersection([.command, .option, .control, .shift]) == .command,
+              event.charactersIgnoringModifiers?.lowercased() == "a" else {
+            return super.performKeyEquivalent(with: event)
+        }
+        selectAll(nil)
+        return true
+    }
+}
+
 final class AIWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate, NSTextViewDelegate {
     private static var open: [AIWindow] = []
 
     private let source: CGImage
     private let scale: CGFloat
-    private var result: CGImage?
+    private var results: [CGImage] = []
+    private let variants = NSPopUpButton(frame: .zero, pullsDown: false)
+    private let count = NSPopUpButton(frame: .zero, pullsDown: false)
+    private let busyText = NSTextField(labelWithString: "AI 正在处理…")
+    private var roomMode = false
+    private var result: CGImage? {
+        let index = variants.indexOfSelectedItem
+        return results.indices.contains(index) ? results[index] : nil
+    }
     private let imageBox = ImageStage()
     private let busyCard = NSView()
     private var compare: [AIChip] = []         // 原图 / 效果
     private var actions: [AIChip] = []         // 复制 / 保存 / 贴到屏幕
-    fileprivate let promptView = NSTextView()
+    private let promptView = AIPromptView()
     private var presets: [AIChip] = []
+    private var roomPreset: AIChip!
     private var runButton: AIChip!
     private let spinner = NSProgressIndicator()
     private let status = NSTextField(labelWithString: "")
@@ -482,6 +518,20 @@ final class AIWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate, NSTextVie
             presets.append(c)
             x += c.frame.width + 8
         }
+        let room = AIChip("装修风格", target: self, action: #selector(roomClicked(_:)))
+        room.fit(height: 30)
+        room.frame.origin = NSPoint(x: x, y: rowY)
+        room.autoresizingMask = [.maxYMargin]
+        root.addSubview(room)
+        roomPreset = room
+        x += room.frame.width + 8
+        count.addItems(withTitles: (1...4).map { "\($0) 张" })
+        count.setAccessibilityLabel("生成张数")
+        count.toolTip = "每张单独生成，按所选接口计费"
+        count.frame = NSRect(x: x, y: rowY + 2, width: 66, height: 26)
+        count.autoresizingMask = [.maxYMargin]
+        root.addSubview(count)
+        x += 74
         let gear = AIChip("", icon: "gearshape", target: self, action: #selector(toggleConfig))
         gear.toolTip = "接口设置"
         gear.frame = NSRect(x: W - pad - 30, y: rowY, width: 30, height: 30)
@@ -515,6 +565,13 @@ final class AIWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate, NSTextVie
             compare.append(c)
             cx += c.frame.width + 6
         }
+        variants.frame = NSRect(x: cx + 2, y: imageBox.frame.maxY - 39, width: 126, height: 28)
+        variants.autoresizingMask = [.minYMargin, .maxXMargin]
+        variants.target = self
+        variants.action = #selector(variantChanged)
+        variants.setAccessibilityLabel("生成结果")
+        variants.isHidden = true
+        root.addSubview(variants)
         var ax = imageBox.frame.maxX - 12
         for (t, icon, sel) in [("贴到屏幕", "pin", #selector(pinResult)), ("保存", "square.and.arrow.down", #selector(saveResult)), ("复制", "doc.on.doc", #selector(copyResult))] {
             let c = AIChip(t, icon: icon, target: self, action: sel)
@@ -538,7 +595,6 @@ final class AIWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate, NSTextVie
         spinner.controlSize = .regular
         spinner.frame = NSRect(x: 84, y: 40, width: 32, height: 32)
         busyCard.addSubview(spinner)
-        let busyText = NSTextField(labelWithString: "AI 正在处理…")
         busyText.font = .systemFont(ofSize: 13, weight: .medium)
         busyText.textColor = AIStyle.text
         busyText.alignment = .center
@@ -611,11 +667,22 @@ final class AIWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate, NSTextVie
     func textDidChange(_ notification: Notification) { syncPresets() }
 
     @objc private func presetClicked(_ c: AIChip) {
+        roomMode = false
+        roomPreset.on = false
         setPrompt(AIPresets.items[c.tag].1)
         makeFirstResponder(promptView)
     }
 
+    @objc private func roomClicked(_ c: AIChip) {
+        roomMode.toggle()
+        c.on = roomMode
+        count.selectItem(at: roomMode ? 3 : 0)
+        setPrompt(roomMode ? AIPresets.room : AIPresets.items[0].1)
+        makeFirstResponder(promptView)
+    }
+
     @objc private func compareClicked(_ c: AIChip) { showResult(c.tag == 1) }
+    @objc private func variantChanged() { showResult(true) }
 
     private func showResult(_ after: Bool) {
         if after, let r = result {
@@ -674,41 +741,59 @@ final class AIWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate, NSTextVie
     }
 
     @objc fileprivate func run() {
+        guard task == nil else { return }
         let prompt = promptView.string.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !prompt.isEmpty else { status.stringValue = "请先写要求"; return }
         guard !Prefs.aiKey.isEmpty else { configPanel.isHidden = false; status.stringValue = "先填写接口设置"; return }
         guard let png = Output.png(source) else { return }
-        Prefs.aiLastPrompt = prompt
+        if !roomMode { Prefs.aiLastPrompt = prompt }
         controlTextDidChange(Notification(name: .init("")))
+        let config = AIClient.Configuration()
         configPanel.isHidden = true
+        status.toolTip = nil
         runButton.isEnabled = false
         runButton.text = "处理中…"
         spinner.startAnimation(nil)
         busyCard.isHidden = false
         imageBox.busy = true
-        status.stringValue = "一般 10～30 秒"
-        let started = Date()
+        let requests = AIPresets.requests(for: prompt, count: max(1, count.indexOfSelectedItem + 1), room: roomMode)
+        status.stringValue = "生成 \(requests.count) 张"
         let w = source.width, h = source.height
         task = Task { @MainActor in
             defer {
+                task = nil
                 runButton.isEnabled = true
                 runButton.text = "再来一次"
                 spinner.stopAnimation(nil)
                 busyCard.isHidden = true
                 imageBox.busy = false
             }
+            var generated: [(title: String, image: CGImage)] = []
             do {
-                let data = try await AIClient.edit(png: png, prompt: AIPresets.full(prompt), width: w, height: h)
-                guard let rep = NSBitmapImageRep(data: data), let cg = rep.cgImage else {
-                    status.stringValue = "返回的图片无法读取"
-                    return
+                for (index, request) in requests.enumerated() {
+                    try Task.checkCancellation()
+                    busyText.stringValue = requests.count == 1 ? "AI 正在处理…" : "正在生成第 \(index + 1) / \(requests.count) 张…"
+                    let data = try await AIClient.edit(png: png, prompt: request.prompt, width: w, height: h, config: config)
+                    try Task.checkCancellation()
+                    guard let cg = NSBitmapImageRep(data: data)?.cgImage else {
+                        throw AIClient.APIError(message: "返回的图片无法读取")
+                    }
+                    generated.append((request.title, cg))
                 }
-                result = cg
+                status.stringValue = "已生成 \(generated.count) 张"
+            } catch {
+                guard !Task.isCancelled else { return }
+                status.stringValue = generated.isEmpty ? error.localizedDescription : "已生成 \(generated.count)/\(requests.count) 张，后续生成失败"
+                status.toolTip = error.localizedDescription
+            }
+            if !generated.isEmpty {
+                results = generated.map(\.image)
+                variants.removeAllItems()
+                variants.addItems(withTitles: generated.map(\.title))
+                variants.selectItem(at: 0)
+                variants.isHidden = results.count <= 1
                 (compare + actions).forEach { $0.isHidden = false }
                 showResult(true)
-                status.stringValue = "完成，用时 \(Int(Date().timeIntervalSince(started))) 秒（\(cg.width)×\(cg.height)）"
-            } catch {
-                status.stringValue = error.localizedDescription
             }
         }
     }
