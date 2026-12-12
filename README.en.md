@@ -24,7 +24,7 @@
 
 ## Download
 
-Download from **[prompt2app.dev/apps/100shot](https://prompt2app.dev/en/apps/100shot/)** ([direct link](https://prompt2app.dev/downloads/100shot-0.1.4.zip)), unzip it and drag the app into Applications. Also available on [GitHub Releases](https://github.com/prompt2app/100shot/releases).
+Download from **[prompt2app.dev/apps/100shot](https://prompt2app.dev/en/apps/100shot/)** ([direct link](https://prompt2app.dev/downloads/100shot-0.1.5.zip)), unzip it and drag the app into Applications. Also available on [GitHub Releases](https://github.com/prompt2app/100shot/releases).
 
 - macOS 14 or later, Apple silicon and Intel
 - On first capture, allow **Screen Recording** in System Settings → Privacy & Security
@@ -36,9 +36,9 @@ Download from **[prompt2app.dev/apps/100shot](https://prompt2app.dev/en/apps/100
 
 ![Capture and annotate](docs/screenshots/sketch-web.jpg)
 
-Drag out an area or click to select a whole window. The toolbar has shapes, arrows, pen, text, mosaic, numbers and an eraser.
+Move the pointer over an app to highlight the frontmost window under it. The toolbar has shapes, arrows, pen, text, mosaic, numbers and an eraser.
 
-1. Press ⌥A to start; drag to select an area, click to pick a window
+1. Press ⌥A to start; click to lock the highlighted window, or drag to select any area
 2. The shape button switches between rectangle, ellipse and diamond; fill can be none, light or solid
 3. Choose the “Line” arrow style to draw a straight line
 4. Return copies, ⌘S saves, ⌘Z undoes, Esc quits

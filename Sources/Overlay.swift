@@ -138,6 +138,9 @@ final class CaptureSession {
         if let board { kv?.enterBoard(board) }
     }
 
+    /// 只有尚未开始选区时，鼠标才能把预览切到另一块屏幕。
+    var canSwitchScreen: Bool { views.allSatisfy(\.isIdle) }
+
     /// 某块屏幕开始选区后，其他屏幕回到旁观状态
     func focus(_ v: OverlayView) {
         for o in views where o !== v { o.setPassive(true) }
@@ -221,6 +224,7 @@ final class OverlayView: NSView, NSTextFieldDelegate {
     private let sizeTagView = ClosureView()
 
     private(set) var phase: Phase = .idle
+    var isIdle: Bool { if case .idle = phase { return true }; return false }
     private(set) var selection: NSRect?
     private var hoverRect: NSRect?
     private var mouse = NSPoint.zero
@@ -350,11 +354,6 @@ final class OverlayView: NSView, NSTextFieldDelegate {
             addSubview(v)
         }
         addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseMoved, .activeAlways, .inVisibleRect, .mouseEnteredAndExited], owner: self))
-        mouse = convert(window?.mouseLocationOutsideOfEventStream ?? .zero, from: nil)
-        let m = NSEvent.mouseLocation
-        let f = shot.screen.frame
-        mouse = NSPoint(x: m.x - f.minX, y: m.y - f.minY)
-        updateHover()
         updateAux()
         refresh()
     }
@@ -369,6 +368,10 @@ final class OverlayView: NSView, NSTextFieldDelegate {
         if p {
             hoverRect = nil
             if selection == nil { phase = .idle }
+        } else {
+            // 遮罩已经显示，直接用当前光标位置预选，不等第一条 mouseMoved。
+            mouse = convert(window?.mouseLocationOutsideOfEventStream ?? .zero, from: nil)
+            updateHover()
         }
         refresh()
         updateAux()
@@ -869,7 +872,7 @@ final class OverlayView: NSView, NSTextFieldDelegate {
 
     /// 直接截光标下的窗口（⌥Z）
     func captureHoveredWindow() {
-        selection = (windowRects.first { $0.contains(mouse) } ?? bounds).intersection(bounds).integral
+        selection = (windowRect(at: mouse) ?? bounds).integral
         phase = .selected
         doneAction()
     }
@@ -1271,7 +1274,7 @@ final class OverlayView: NSView, NSTextFieldDelegate {
         hintView.isHidden = !showHint
     }
 
-    private static let hintText = NSAttributedString(string: "拖动选区 · 单击选窗口 · Shift+点击选多个窗口 · C 复制颜色 · 双击⌥ 保存并打开 · Esc 退出",
+    private static let hintText = NSAttributedString(string: "悬停高亮窗口 · 单击锁定 · 拖动框选 · Shift+点击多选 · C 复制颜色 · 双击⌥ 保存并打开 · Esc 退出",
         attributes: [.font: NSFont.systemFont(ofSize: 13), .foregroundColor: NSColor(white: 1, alpha: 0.9)])
 
     private func hintFrame() -> NSRect {
@@ -1424,9 +1427,13 @@ final class OverlayView: NSView, NSTextFieldDelegate {
         return NSRect(x: min(minX, maxX), y: min(minY, maxY), width: abs(maxX - minX), height: abs(maxY - minY))
     }
 
+    private func windowRect(at point: NSPoint) -> NSRect? {
+        windowRects.first { $0.contains(point) }
+    }
+
     private func updateHover() {
-        guard selection == nil, !passive else { hoverRect = nil; return }
-        hoverRect = windowRects.first { $0.contains(mouse) } ?? bounds
+        guard case .idle = phase, !passive else { hoverRect = nil; return }
+        hoverRect = windowRect(at: mouse)
     }
 
     private func updateCursor() {
@@ -1455,19 +1462,30 @@ final class OverlayView: NSView, NSTextFieldDelegate {
 
     // MARK: 鼠标
 
-    override func mouseMoved(with event: NSEvent) {
-        if passive, CaptureSession.current?.views.contains(where: { $0.selection != nil }) == false {
+    override func mouseEntered(with event: NSEvent) { updatePointer(with: event) }
+    override func mouseMoved(with event: NSEvent) { updatePointer(with: event) }
+
+    override func mouseExited(with event: NSEvent) {
+        guard case .idle = phase else { return }
+        if hoverRect != nil {
+            hoverRect = nil
+            refresh()
+        }
+        magView.isHidden = true
+        hintView.isHidden = true
+    }
+
+    private func updatePointer(with event: NSEvent) {
+        if passive, session?.canSwitchScreen == true {
             session?.focus(self)
             window?.makeKeyAndOrderFront(nil)
             window?.makeFirstResponder(self)
         }
-        let oldMouse = mouse
         let oldHover = hoverRect
         mouse = convert(event.locationInWindow, from: nil)
-        updateHover()
+        if case .idle = phase { updateHover() }
         updateCursor()
-        _ = oldMouse
-        // 只有悬停的窗口变了才整屏重画，放大镜是独立小图层
+        // 只有悬停的窗口变了才更新选区图层，放大镜单独更新。
         if hoverRect != oldHover { refresh() }
         updateAux()
     }
@@ -1480,11 +1498,11 @@ final class OverlayView: NSView, NSTextFieldDelegate {
 
     override func mouseDown(with event: NSEvent) {
         let p = convert(event.locationInWindow, from: nil)
-        mouse = p
         if passive {
-            guard CaptureSession.current?.views.contains(where: { $0.selection != nil }) == false else { return }
+            guard session?.canSwitchScreen == true else { return }
             session?.focus(self)
         }
+        mouse = p
         window?.makeKeyAndOrderFront(nil)
 
         switch phase {
@@ -1493,6 +1511,8 @@ final class OverlayView: NSView, NSTextFieldDelegate {
                 toggleMulti(at: p)
                 return
             }
+            // 点击以按下的位置为准，即使系统还没派发 mouseMoved。
+            updateHover()
             phase = .pressing(start: p)
         case .selected:
             guard let s = selection else { return }
@@ -1596,8 +1616,8 @@ final class OverlayView: NSView, NSTextFieldDelegate {
         }
         switch phase {
         case .pressing:
-            // 单击：选中鼠标下的窗口
-            selection = (hoverRect ?? bounds).intersection(bounds).integral
+            // 单击：锁定按下时高亮的窗口；点桌面仍可选中全屏。
+            selection = (hoverRect ?? bounds).integral
             hoverRect = nil
             enterSelected()
         case .creating(let start):
@@ -1666,6 +1686,7 @@ final class OverlayView: NSView, NSTextFieldDelegate {
             phase = .idle
             tool = .none
             for (_, b) in toolButtons { b.isOn = false }
+            mouse = convert(event.locationInWindow, from: nil)
             updateHover()
             layoutControls()
             refresh()

@@ -50,15 +50,16 @@ enum Capturer {
         guard let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] else { return [] }
         let h0 = NSScreen.screens.first?.frame.maxY ?? 0
         let me = getpid()
+        // 保留普通窗口、浮动面板和模态窗口，排除菜单栏、程序坞、光标等系统浮层。
+        let appLayers = Int(CGWindowLevelForKey(.normalWindow))...Int(CGWindowLevelForKey(.modalPanelWindow))
         var out: [NSRect] = []
         for w in list {
             guard let pid = w[kCGWindowOwnerPID as String] as? Int32, pid != me,
-                  let layer = w[kCGWindowLayer as String] as? Int, layer >= 0, layer < 1000,
+                  let layer = w[kCGWindowLayer as String] as? Int, appLayers.contains(layer),
                   let alpha = w[kCGWindowAlpha as String] as? Double, alpha > 0.01,
                   let bd = w[kCGWindowBounds as String] as? NSDictionary,
                   let r = CGRect(dictionaryRepresentation: bd),
                   r.width > 40, r.height > 20 else { continue }
-            // 层级 0 是普通窗口，菜单栏/程序坞等系统元素也允许选中
             out.append(NSRect(x: r.minX, y: h0 - r.maxY, width: r.width, height: r.height))
         }
         return out
