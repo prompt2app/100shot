@@ -32,6 +32,17 @@ Download from **[prompt2app.dev/apps/100shot](https://prompt2app.dev/en/apps/100
 
 ## How to use
 
+### TikTok / Xiaohongshu style text
+**Viral-style headlines in one click.** `⌥A` `Aa`
+
+![TikTok / Xiaohongshu style text](docs/screenshots/text-themes.png)
+
+Pick a theme — viral headline, Xiaohongshu, TikTok subtitle, calligraphy, handwritten note and more — and font, outline, color and size are set in one go, ready to post.
+
+1. Click Aa, then click on the image to start typing
+2. Shift+Return for a new line, Return to finish
+3. The theme you pick becomes the default next time
+
 ### AI image editing — just say it
 **Say one sentence, and the image is done.** `⌥A` `AI`
 
@@ -86,17 +97,6 @@ Move the pointer over an app to highlight the frontmost window under it. The too
 2. The shape button switches between rectangle, ellipse and diamond; fill can be none, light or solid
 3. Choose the “Line” arrow style to draw a straight line
 4. Return copies, ⌘S saves, ⌘Z undoes, Esc quits
-
-### TikTok / Xiaohongshu style text
-**Viral-style headlines in one click.** `⌥A` `Aa`
-
-![TikTok / Xiaohongshu style text](docs/screenshots/text-themes.png)
-
-Pick a theme — viral headline, Xiaohongshu, TikTok subtitle, calligraphy, handwritten note and more — and font, outline, color and size are set in one go, ready to post.
-
-1. Click Aa, then click on the image to start typing
-2. Shift+Return for a new line, Return to finish
-3. The theme you pick becomes the default next time
 
 ### Numbered steps
 **Step one, step two — crystal clear.** `⌥A` `Number`
