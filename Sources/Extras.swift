@@ -52,7 +52,7 @@ enum ColorNames {
             let d = 2 * dr * dr + 4 * dg * dg + 3 * db * db
             if d < best.1 { best = (n, d) }
         }
-        return best.0
+        return L(best.0)
     }
 }
 
@@ -104,7 +104,7 @@ enum OpenWith {
         let cfg = NSWorkspace.OpenConfiguration()
         cfg.activates = true
         NSWorkspace.shared.open([file], withApplicationAt: appURL, configuration: cfg) { _, err in
-            if let err { DispatchQueue.main.async { Toast.show("打开失败：\(err.localizedDescription)") } }
+            if let err { DispatchQueue.main.async { Toast.show(LF("打开失败：%@", err.localizedDescription)) } }
         }
     }
 }

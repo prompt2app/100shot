@@ -13,7 +13,7 @@ final class TranslateWindow: NSWindow, NSWindowDelegate {
 
     private let sourceView = NSTextView()
     private let resultView = NSTextView()
-    private let status = NSTextField(labelWithString: "识别中…")
+    private let status = NSTextField(labelWithString: L("识别中…"))
     private let targetPop = NSPopUpButton(frame: .zero, pullsDown: false)
     private var bridge: AnyObject?   // TranslateBridge（macOS 15+）
 
@@ -28,7 +28,7 @@ final class TranslateWindow: NSWindow, NSWindowDelegate {
     private init() {
         let W: CGFloat = 820, H: CGFloat = 480
         super.init(contentRect: NSRect(x: 0, y: 0, width: W, height: H), styleMask: [.titled, .closable, .resizable, .miniaturizable], backing: .buffered, defer: false)
-        title = "截图翻译"
+        title = L("截图翻译")
         isReleasedWhenClosed = false
         delegate = self
         minSize = NSSize(width: 560, height: 320)
@@ -36,12 +36,12 @@ final class TranslateWindow: NSWindow, NSWindowDelegate {
         let root = NSView(frame: NSRect(x: 0, y: 0, width: W, height: H))
 
         // 顶部：翻译成 [语言]
-        let l = NSTextField(labelWithString: "翻译成")
+        let l = NSTextField(labelWithString: L("翻译成"))
         l.font = .systemFont(ofSize: 13)
         l.frame = NSRect(x: 14, y: H - 36, width: 48, height: 18)
         l.autoresizingMask = [.minYMargin]
         root.addSubview(l)
-        for (name, _) in TranslateWindow.targets { targetPop.addItem(withTitle: name) }
+        for (name, _) in TranslateWindow.targets { targetPop.addItem(withTitle: L(name)) }
         targetPop.frame = NSRect(x: 64, y: H - 40, width: 120, height: 26)
         targetPop.target = self
         targetPop.action = #selector(targetChanged)
@@ -56,7 +56,7 @@ final class TranslateWindow: NSWindow, NSWindowDelegate {
 
         // 中间：左原文（可改，改完点「重新翻译」），右译文
         let half = (W - 38) / 2
-        for (i, (tv, label)) in [(sourceView, "原文（可修改）"), (resultView, "译文")].enumerated() {
+        for (i, (tv, label)) in [(sourceView, L("原文（可修改）")), (resultView, L("译文"))].enumerated() {
             let x = 14 + CGFloat(i) * (half + 10)
             let cap = NSTextField(labelWithString: label)
             cap.font = .systemFont(ofSize: 11, weight: .semibold)
@@ -78,20 +78,20 @@ final class TranslateWindow: NSWindow, NSWindowDelegate {
         }
 
         // 底部按钮
-        let copy = NSButton(title: "复制译文", target: self, action: #selector(copyResult))
+        let copy = NSButton(title: L("复制译文"), target: self, action: #selector(copyResult))
         copy.bezelStyle = .rounded
         copy.keyEquivalent = "\r"
         copy.sizeToFit()
         copy.frame.origin = NSPoint(x: W - copy.frame.width - 12, y: 12)
         copy.autoresizingMask = [.minXMargin]
         root.addSubview(copy)
-        let again = NSButton(title: "重新翻译", target: self, action: #selector(retranslate))
+        let again = NSButton(title: L("重新翻译"), target: self, action: #selector(retranslate))
         again.bezelStyle = .rounded
         again.sizeToFit()
         again.frame.origin = NSPoint(x: copy.frame.minX - again.frame.width - 6, y: 12)
         again.autoresizingMask = [.minXMargin]
         root.addSubview(again)
-        let copySrc = NSButton(title: "复制原文", target: self, action: #selector(copySource))
+        let copySrc = NSButton(title: L("复制原文"), target: self, action: #selector(copySource))
         copySrc.bezelStyle = .rounded
         copySrc.sizeToFit()
         copySrc.frame.origin = NSPoint(x: 12, y: 12)
@@ -116,10 +116,10 @@ final class TranslateWindow: NSWindow, NSWindowDelegate {
             let lines = (req.results as? [VNRecognizedTextObservation] ?? []).compactMap { $0.topCandidates(1).first?.string }
             DispatchQueue.main.async {
                 guard let self else { return }
-                if let err { self.status.stringValue = "识别失败：\(err.localizedDescription)"; return }
+                if let err { self.status.stringValue = LF("识别失败：%@", err.localizedDescription); return }
                 let text = lines.joined(separator: "\n")
                 self.sourceView.string = text
-                if text.isEmpty { self.status.stringValue = "没有识别到文字"; return }
+                if text.isEmpty { self.status.stringValue = L("没有识别到文字"); return }
                 // 原文以中文为主就译成英文，否则译成中文
                 let target = TranslateWindow.mostlyChinese(text) ? "en" : "zh-Hans"
                 self.targetPop.selectItem(at: TranslateWindow.targets.firstIndex { $0.1 == target } ?? 0)
@@ -152,33 +152,33 @@ final class TranslateWindow: NSWindow, NSWindowDelegate {
 
     private func startTranslate() {
         let text = sourceView.string.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !text.isEmpty else { status.stringValue = "没有要翻译的文字"; return }
+        guard !text.isEmpty else { status.stringValue = L("没有要翻译的文字"); return }
         let target = TranslateWindow.targets[max(0, targetPop.indexOfSelectedItem)].1
         #if canImport(Translation)
         if #available(macOS 15.0, *), let b = bridge as? TranslateBridge {
-            status.stringValue = "翻译中…（第一次用某种语言，系统可能会提示下载语言包）"
+            status.stringValue = L("翻译中…（第一次用某种语言，系统可能会提示下载语言包）")
             // 自己判断原文语言（不让系统猜，系统猜时要弹窗问，批量翻译会直接被取消）
             let rec = NLLanguageRecognizer()
             rec.processString(text)
             var src = rec.dominantLanguage?.rawValue ?? "en"
             if src == "zh-Hans" || src == "zh-Hant" || src.hasPrefix("zh") { src = TranslateWindow.mostlyTraditional(text) ? "zh-Hant" : "zh-Hans" }
             if src == target || (src.hasPrefix("zh") && target.hasPrefix("zh") && src == target) {
-                status.stringValue = "原文已经是\(targetPop.titleOfSelectedItem ?? "")了，换个目标语言试试"
+                status.stringValue = LF("原文已经是%@了，换个目标语言试试", targetPop.titleOfSelectedItem ?? "")
                 return
             }
             b.start(lines: text.components(separatedBy: "\n"), source: src, target: target)
             return
         }
         #endif
-        status.stringValue = "系统翻译需要 macOS 15 或更新的系统"
+        status.stringValue = L("系统翻译需要 macOS 15 或更新的系统")
     }
 
     private func finished(_ text: String?, _ err: Error?) {
         if let text {
             resultView.string = text
-            status.stringValue = "翻译完成（系统自带翻译，离线进行）"
+            status.stringValue = L("翻译完成（系统自带翻译，离线进行）")
         } else {
-            status.stringValue = "翻译失败：\(err?.localizedDescription ?? "未知原因")"
+            status.stringValue = LF("翻译失败：%@", err?.localizedDescription ?? L("未知原因"))
         }
     }
 
@@ -187,12 +187,12 @@ final class TranslateWindow: NSWindow, NSWindowDelegate {
     @objc private func copyResult() {
         guard !resultView.string.isEmpty else { return }
         Output.copyText(resultView.string)
-        Toast.show("已复制译文")
+        Toast.show(L("已复制译文"))
     }
     @objc private func copySource() {
         guard !sourceView.string.isEmpty else { return }
         Output.copyText(sourceView.string)
-        Toast.show("已复制原文")
+        Toast.show(L("已复制原文"))
     }
 
     func windowWillClose(_ notification: Notification) {

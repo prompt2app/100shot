@@ -5,8 +5,8 @@ enum ShellStyle: Int, CaseIterable {
     case macWindow = 0, browser, macbook, iphone, ipad
     var name: String {
         switch self {
-        case .macWindow: return "Mac 窗口"
-        case .browser: return "浏览器"
+        case .macWindow: return L("Mac 窗口")
+        case .browser: return L("浏览器")
         case .macbook: return "MacBook"
         case .iphone: return "iPhone"
         case .ipad: return "iPad"
@@ -18,13 +18,13 @@ enum ShellBackground: Int, CaseIterable {
     case transparent = 0, sky, sunset, mint, grape, dark, white
     var name: String {
         switch self {
-        case .transparent: return "透明"
-        case .sky: return "天空"
-        case .sunset: return "晚霞"
-        case .mint: return "薄荷"
-        case .grape: return "葡萄"
-        case .dark: return "深空"
-        case .white: return "纯白"
+        case .transparent: return L("透明")
+        case .sky: return L("天空")
+        case .sunset: return L("晚霞")
+        case .mint: return L("薄荷")
+        case .grape: return L("葡萄")
+        case .dark: return L("深空")
+        case .white: return L("纯白")
         }
     }
     var colors: [NSColor]? {
@@ -306,7 +306,7 @@ final class ShellWindow: NSWindow, NSWindowDelegate {
         self.scale = scale
         let W: CGFloat = 900, H: CGFloat = 640
         super.init(contentRect: NSRect(x: 0, y: 0, width: W, height: H), styleMask: [.titled, .closable, .resizable, .miniaturizable], backing: .buffered, defer: false)
-        title = "带壳截图"
+        title = L("带壳截图")
         isReleasedWhenClosed = false
         delegate = self
         minSize = NSSize(width: 700, height: 480)
@@ -325,7 +325,7 @@ final class ShellWindow: NSWindow, NSWindowDelegate {
         let d = UserDefaults.standard
         styleControl.selectedSegment = d.integer(forKey: "shellStyle")
         bgControl.selectedSegment = d.object(forKey: "shellBG2") as? Int ?? ShellBackground.transparent.rawValue
-        for (c, y, label) in [(styleControl, 56, "外壳"), (bgControl, 16, "背景")] as [(NSSegmentedControl, CGFloat, String)] {
+        for (c, y, label) in [(styleControl, 56, L("外壳")), (bgControl, 16, L("背景"))] as [(NSSegmentedControl, CGFloat, String)] {
             let l = NSTextField(labelWithString: label)
             l.frame = NSRect(x: 14, y: y + 3, width: 40, height: 18)
             l.autoresizingMask = [.maxYMargin]
@@ -338,14 +338,14 @@ final class ShellWindow: NSWindow, NSWindowDelegate {
             root.addSubview(c)
         }
         var x = W - 12
-        for (t, sel) in [("AI 美化", #selector(aiAction)), ("贴到屏幕", #selector(pinAction)), ("另存为…", #selector(saveAsAction)), ("保存", #selector(saveAction)), ("复制", #selector(copyAction))] {
+        for (t, sel) in [(L("AI 美化"), #selector(aiAction)), (L("贴到屏幕"), #selector(pinAction)), (L("另存为…"), #selector(saveAsAction)), (L("保存"), #selector(saveAction)), (L("复制"), #selector(copyAction))] {
             let b = NSButton(title: t, target: self, action: sel)
             b.bezelStyle = .rounded
             b.sizeToFit()
             x -= b.frame.width
             b.frame.origin = NSPoint(x: x, y: 12)
             b.autoresizingMask = [.minXMargin, .maxYMargin]
-            if t == "复制" { b.keyEquivalent = "\r" }
+            if t == L("复制") { b.keyEquivalent = "\r" }
             root.addSubview(b)
             x -= 6
         }
@@ -374,8 +374,8 @@ final class ShellWindow: NSWindow, NSWindowDelegate {
         if let r = result { preview.image = Output.nsImage(r, scale: scale) }
     }
 
-    @objc private func copyAction() { if let r = result { Output.copy(r, scale: scale); Toast.show("已复制") } }
-    @objc private func saveAction() { if let r = result, let u = Output.save(r) { Toast.show("已保存：\(u.lastPathComponent)") } }
+    @objc private func copyAction() { if let r = result { Output.copy(r, scale: scale); Toast.show(L("已复制")) } }
+    @objc private func saveAction() { if let r = result, let u = Output.save(r) { Toast.show(LF("已保存：%@", u.lastPathComponent)) } }
     @objc private func saveAsAction() { if let r = result { Output.saveAs(r) } }
     @objc private func pinAction() {
         guard let r = result else { return }

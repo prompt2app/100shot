@@ -1,0 +1,113 @@
+# recorder: Recorder/Extras/Translate/Shell
+黑色	Black	ブラック
+深灰	Dark Gray	ダークグレー
+灰色	Gray	グレー
+银灰	Silver	シルバー
+浅灰	Light Gray	ライトグレー
+白色	White	ホワイト
+红色	Red	レッド
+深红	Dark Red	ダークレッド
+粉红	Pink	ピンク
+玫红	Rose	ローズ
+珊瑚红	Coral	コーラル
+橙色	Orange	オレンジ
+橘黄	Amber	アンバー
+金色	Gold	ゴールド
+黄色	Yellow	イエロー
+米黄	Wheat	ウィート
+卡其	Khaki	カーキ
+棕色	Brown	ブラウン
+咖啡	Coffee	コーヒー
+橄榄绿	Olive	オリーブ
+黄绿	Yellow Green	イエローグリーン
+绿色	Green	グリーン
+深绿	Dark Green	ダークグリーン
+薄荷绿	Mint	ミント
+青色	Cyan	シアン
+蓝绿	Teal	ティール
+天蓝	Sky Blue	スカイブルー
+浅蓝	Light Blue	ライトブルー
+蓝色	Blue	ブルー
+宝蓝	Royal Blue	ロイヤルブルー
+深蓝	Dark Blue	ダークブルー
+藏青	Navy	ネイビー
+紫色	Purple	パープル
+紫罗兰	Violet	バイオレット
+薰衣草	Lavender	ラベンダー
+洋红	Magenta	マゼンタ
+打开失败：%@	Failed to open: %@	開けませんでした：%@
+中文	Chinese	中国語
+英文	English	英語
+日文	Japanese	日本語
+韩文	Korean	韓国語
+繁体中文	Traditional Chinese	繁体字中国語
+法文	French	フランス語
+德文	German	ドイツ語
+西班牙文	Spanish	スペイン語
+俄文	Russian	ロシア語
+识别中…	Recognizing…	認識中…
+截图翻译	Translate Screenshot	スクリーンショット翻訳
+翻译成	Translate to	翻訳先
+原文（可修改）	Source (editable)	原文（編集可）
+译文	Translation	訳文
+复制译文	Copy Translation	訳文をコピー
+重新翻译	Translate Again	再翻訳
+复制原文	Copy Source	原文をコピー
+识别失败：%@	Recognition failed: %@	認識に失敗しました：%@
+没有识别到文字	No text recognized	文字が認識されませんでした
+没有要翻译的文字	No text to translate	翻訳する文字がありません
+翻译中…（第一次用某种语言，系统可能会提示下载语言包）	Translating… (the first time for a language, macOS may ask to download its language pack)	翻訳中…（初めて使う言語では、言語パックのダウンロードを求められる場合があります）
+原文已经是%@了，换个目标语言试试	The source is already in %@. Try another target language.	原文はすでに%@です。別の言語を選んでください。
+系统翻译需要 macOS 15 或更新的系统	System translation requires macOS 15 or later	システム翻訳には macOS 15 以降が必要です
+翻译完成（系统自带翻译，离线进行）	Done (macOS built-in translation, offline)	翻訳完了（macOS 標準の翻訳、オフライン）
+翻译失败：%@	Translation failed: %@	翻訳に失敗しました：%@
+未知原因	unknown reason	不明な原因
+已复制译文	Translation copied	訳文をコピーしました
+已复制原文	Source copied	原文をコピーしました
+Mac 窗口	Mac Window	Mac ウインドウ
+浏览器	Browser	ブラウザ
+透明	Transparent	透明
+天空	Sky	スカイ
+晚霞	Sunset	夕焼け
+薄荷	Mint	ミント
+葡萄	Grape	グレープ
+深空	Deep Space	ディープスペース
+纯白	White	ホワイト
+带壳截图	Screenshot with Frame	フレーム付きスクリーンショット
+外壳	Frame	フレーム
+背景	Background	背景
+AI 美化	AI Beautify	AI で装飾
+贴到屏幕	Pin to Screen	画面に固定
+另存为…	Save As…	別名で保存…
+保存	Save	保存
+复制	Copy	コピー
+已复制	Copied	コピーしました
+已保存：%@	Saved: %@	保存しました：%@
+没有麦克风权限，这次只录画面和电脑声音	No microphone permission. Recording screen and system audio only.	マイクの権限がないため、今回は画面とシステム音声のみ録画します
+找不到屏幕	Display not found	ディスプレイが見つかりません
+录屏启动失败：%@	Failed to start recording: %@	録画を開始できませんでした：%@
+录屏失败：%@	Recording failed: %@	録画に失敗しました：%@
+没有录到画面	Nothing was recorded	録画された映像がありません
+录屏保存失败：%@	Failed to save recording: %@	録画の保存に失敗しました：%@
+停止	Stop	停止
+停止录屏（再按一次录屏快捷键也行）	Stop recording (or press the recording shortcut again)	録画を停止（録画のショートカットをもう一度押してもOK）
+录屏	Screen Recording	画面収録
+导出 GIF	Export GIF	GIF を書き出す
+剪辑	Trim	トリミング
+保存到截图文件夹（按住 ⌥ 另存为）	Save to the screenshot folder (hold ⌥ for Save As)	スクリーンショットフォルダに保存（⌥ を押しながらで別名保存）
+复制视频文件，可以直接粘贴到微信、访达	Copy the video file; paste it into WeChat or Finder	動画ファイルをコピー（WeChat や Finder に貼り付け可能）
+正在合成声音…	Mixing audio…	音声を合成中…
+时长 %d:%02d，%.1f MB	Duration %d:%02d, %.1f MB	長さ %d:%02d、%.1f MB
+，已保存到 %@	, saved to %@	、保存先：%@
+正在剪辑…	Trimming…	トリミング中…
+已剪好	Trimmed	トリミングしました
+剪辑失败：%@	Trim failed: %@	トリミングに失敗しました：%@
+已保存	Saved	保存しました
+保存失败：%@	Save failed: %@	保存に失敗しました：%@
+已保存，再点一次在访达中显示	Saved. Click again to show in Finder.	保存しました。もう一度クリックすると Finder で表示します
+已保存到截图文件夹	Saved to the screenshot folder	スクリーンショットフォルダに保存しました
+已复制视频，可以直接粘贴	Video copied. You can paste it now.	動画をコピーしました。そのまま貼り付けできます
+正在导出 GIF…	Exporting GIF…	GIF を書き出し中…
+正在导出 GIF… %@%%	Exporting GIF… %@%%	GIF を書き出し中… %@%%
+GIF 已保存到截图文件夹，并已复制	GIF saved to the screenshot folder and copied	GIF をスクリーンショットフォルダに保存し、コピーしました
+GIF 导出失败	GIF export failed	GIF の書き出しに失敗しました

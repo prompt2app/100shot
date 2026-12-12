@@ -1,0 +1,73 @@
+# Settings.swift / main.swift / HotKey.swift
+未设置	Not set	未設定
+空格	Space	スペース
+请按快捷键…	Press keys…	キーを押してください…
+要带 ⌘⌥⌃⇧ 之一	Needs ⌘⌥⌃⇧	⌘⌥⌃⇧ が必要
+100shot 设置	100shot Settings	100shot 設定
+快捷键	Shortcuts	ショートカット
+点按钮后按下新组合键；Delete 清除，Esc 取消。	Click a button, then press the new shortcut. Delete clears, Esc cancels.	ボタンをクリックして新しいキーを押します。Delete で消去、Esc で取消。
+恢复默认快捷键	Restore Defaults	初期設定に戻す
+截图	Capture	キャプチャ
+显示放大镜和取色信息	Show magnifier and color info	ルーペとカラー情報を表示
+截图时包含鼠标光标	Include the mouse pointer	マウスポインタを含める
+点「完成」时同时保存一份到文件夹	Also save a copy to the folder when clicking Done	「完了」時にフォルダにも保存
+默认加阴影	Add shadow by default	デフォルトで影を付ける
+阴影大小	Shadow size	影のサイズ
+颜色	Color	色
+延时截图	Delayed Capture	遅延キャプチャ
+%@ 秒	%@ s	%@ 秒
+预设尺寸截图	Fixed-Size Capture	固定サイズキャプチャ
+像素	px	px
+取色复制格式	Color copy format	カラーのコピー形式
+保存	Save	保存
+保存位置	Save to	保存先
+更改…	Change…	変更…
+图片格式	Image format	画像形式
+JPG/HEIC 质量	Quality	品質
+截图时双击 ⌥：保存并用	Double-press ⌥: save and open in	⌥ を2回押す：保存して開く
+%@ 打开…	%@…	%@ で開く…
+用你自己的 API Key，Key 只存在本机，不会上传到我们的服务器。	Uses your own API key. It stays on this Mac and is never sent to our servers.	ご自身の API キーを使います。キーはこの Mac にのみ保存され、当社のサーバーには送信されません。
+模型	Model	モデル
+录电脑里的声音	Record system audio	システム音声を録音
+录麦克风（自己说话）	Record microphone (your voice)	マイクを録音（自分の声）
+录麦克风（需要 macOS 15 或更新）	Record microphone (requires macOS 15+)	マイクを録音（macOS 15 以降が必要）
+显示鼠标点击光圈	Highlight mouse clicks	クリックを強調表示
+通用	General	一般
+开机自动启动	Launch at login	ログイン時に起動
+界面语言	Language	言語
+100shot 是开源免费软件，没有广告，不用注册。	100shot is free and open source — no ads, no sign-up.	100shot は無料のオープンソースソフトです。広告なし、登録不要。
+设置失败：%@	Couldn't change setting: %@	設定できませんでした：%@
+重新打开 100shot 后切换语言	The language changes after 100shot reopens	100shot を開き直すと言語が切り替わります
+立即重新打开	Reopen Now	今すぐ開き直す
+截图上次区域	Capture Last Region	前回の範囲をキャプチャ
+截图光标下的窗口	Window Under Cursor	カーソル下のウインドウ
+截图识别文字	Capture & OCR	キャプチャして文字認識
+屏幕画板	Screen Whiteboard	画面ホワイトボード
+快捷键被占用：%@	Shortcut already in use: %@	ショートカットが使用中です：%@
+、	, 	、
+长截图（滚动截图）	Scrolling Capture	スクロールキャプチャ
+空白黑板	Blank Blackboard	空の黒板
+空白白板	Blank Whiteboard	空のホワイトボード
+打开图片标注…	Open Image to Annotate…	画像を開いて注釈…
+打开图片做 AI 美化…	Open Image for AI Editing…	画像を開いて AI 編集…
+打开截图文件夹	Open Screenshots Folder	スクリーンショットフォルダを開く
+设置…	Settings…	設定…
+关于 100shot 百截	About 100shot	100shot について
+反馈问题…	Send Feedback…	フィードバック…
+退出	Quit	終了
+无法打开这张图片	Couldn't open this image	この画像を開けません
+%@ 秒后截图	Capturing in %@ s	%@ 秒後にキャプチャ
+免费开源的 Mac 截图工具：截图标注、自媒体风格文字、贴图、识别文字、长截图、AI 美化。\n内置字体：得意黑、站酷快乐体、站酷庆科黄油体、马善政毛笔、思源黑体（均为 SIL OFL 开源协议）。	A free, open-source screenshot tool for Mac: annotation, social-media text styles, pinning, OCR, scrolling capture and AI editing.\nBundled fonts: Smiley Sans, ZCOOL KuaiLe, ZCOOL QingKe HuangYou, Ma Shan Zheng, Noto Sans SC (all under the SIL OFL).	Mac 用の無料オープンソースのスクリーンショットツール：注釈、SNS 風テキスト、ピン留め、文字認識、スクロールキャプチャ、AI 編集。\n同梱フォント：Smiley Sans、ZCOOL KuaiLe、ZCOOL QingKe HuangYou、Ma Shan Zheng、Noto Sans SC（いずれも SIL OFL）。
+# 多处共用的词，统一译法
+截图翻译	Capture & Translate	キャプチャして翻訳
+没有识别到文字	No text found	文字が見つかりません
+透明	Transparent	透明
+带壳截图	Device Frame	デバイスフレーム
+AI 美化	AI Edit	AI 編集
+贴到屏幕	Pin to Screen	画面に固定
+录屏	Screen Recording	画面収録
+实心	Solid	塗りつぶし
+接口	Provider	プロバイダ
+接口地址	Base URL	エンドポイント URL
+稍后	Later	後で
+长截图	Scrolling Capture	スクロールキャプチャ

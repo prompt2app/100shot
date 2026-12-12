@@ -1,0 +1,78 @@
+# annotation: Annotation / LongShot / OCR
+小	S	小
+中	M	中
+大	L	大
+特大	XL	特大
+思源黑体 特粗	Noto Sans SC Black	Noto Sans SC Black
+苹方 粗体	PingFang SC Semibold	PingFang SC Semibold
+得意黑	Smiley Sans	Smiley Sans
+站酷快乐体	ZCOOL KuaiLe	ZCOOL KuaiLe
+庆科黄油体	ZCOOL QingKe HuangYou	ZCOOL QingKe HuangYou
+马善政毛笔	Ma Shan Zheng	Ma Shan Zheng
+宋体 特粗	Songti Black	Songti Black
+楷体 粗	Kaiti Bold	Kaiti Bold
+手写体	Handwriting	手書き風
+苹方 常规	PingFang SC Regular	PingFang SC Regular
+纯色	Solid	単色
+白描边	White Outline	白フチ
+爆款	Viral	バズ風
+标签	Label	ラベル
+荧光笔	Highlighter	蛍光ペン
+投影	Shadow	ドロップシャドウ
+爆款标题	Viral Title	バズタイトル
+小红书	Xiaohongshu	小紅書
+抖音字幕	Douyin Caption	抖音字幕
+科技蓝标签	Tech Blue Label	テックブルーのラベル
+重点标记	Key Mark	重要マーク
+可爱手账	Cute Journal	かわいい手帳
+国风书法	Calligraphy	書道風
+简洁说明	Clean Note	シンプル説明
+手写笔记	Handwritten Note	手書きノート
+白板正文	Whiteboard Text	ホワイトボード
+实心	Solid	塗りつぶし
+描边	Outline	アウトライン
+方块	Square	四角
+定位针	Pin	ピン
+光晕	Glow	グロー
+粗箭头	Bold	太い矢印
+开口	Open	開いた矢印
+三角	Triangle	三角
+圆点	Dot	丸
+双向	Double	両方向
+直线	Line	直線
+识别中…	Recognizing…	認識中…
+识别文字	Recognize Text	文字を認識
+复制全部	Copy All	すべてコピー
+合并成一段	Merge Lines	1段落にまとめる
+识别失败：%@	Recognition failed: %@	認識に失敗しました：%@
+没有识别到文字	No text found	文字が見つかりません
+共 %@ 行，已自动复制	%@ lines, copied automatically	全 %@ 行、自動的にコピーしました
+已复制文字	Text copied	文字をコピーしました
+长截图启动失败：%@	Long screenshot failed to start: %@	長いスクリーンショットを開始できませんでした：%@
+竖向	Vertical	縦
+横向	Horizontal	横
+自动滚动	Auto Scroll	自動スクロール
+停止滚动	Stop	停止
+分享	Share	共有
+保存到文件夹	Save to Folder	フォルダに保存
+取消（Esc）	Cancel (Esc)	キャンセル（Esc）
+完成并复制（回车）	Done and Copy (Return)	完了してコピー（Return）
+准备中…	Getting ready…	準備中…
+已拼接 %@ 像素宽	%@ px wide stitched	幅 %@ px を結合済み
+已拼接 %@ 像素高	%@ px tall stitched	高さ %@ px を結合済み
+拼接失败，请回到中断处缓慢滚动屏幕	Stitching failed. Scroll back to where it stopped and go slowly.	結合に失敗しました。中断した位置に戻り、ゆっくりスクロールしてください。
+页面往回翻了，请继续往右翻，接着往后截	The page scrolled back. Keep scrolling right to continue.	ページが戻りました。右へスクロールして続けてください。
+页面往回翻了，请继续往下翻，接着往后截	The page scrolled back. Keep scrolling down to continue.	ページが戻りました。下へスクロールして続けてください。
+已达到最大长度	Maximum length reached	最大の長さに達しました
+自动滚动需要「辅助功能」权限，也可以手动滚	Auto scroll needs Accessibility permission. You can also scroll manually.	自動スクロールには「アクセシビリティ」の権限が必要です。手動でスクロールもできます。
+没有截到内容	Nothing captured	キャプチャできませんでした
+已保存：%@	Saved: %@	保存しました：%@
+长截图已复制到剪贴板	Long screenshot copied to clipboard	長いスクリーンショットをクリップボードにコピーしました
+长截图 %@ × %@	Long Screenshot %@ × %@	長いスクリーンショット %@ × %@
+复制	Copy	コピー
+保存	Save	保存
+另存为…	Save As…	別名で保存…
+贴到屏幕	Pin to Screen	画面に貼り付け
+分享…	Share…	共有…
+AI 美化	AI Enhance	AI 美化
+已复制	Copied	コピーしました

@@ -66,17 +66,17 @@ struct HotKeyDef {
 }
 
 enum HotKeys {
-    static let capture = HotKeyDef(id: "capture", title: "截图", defaultKeyCode: kVK_ANSI_A, defaultModifiers: optionKey, defaultDisplay: "⌥A")
-    static let lastRegion = HotKeyDef(id: "last", title: "截图上次区域", defaultKeyCode: kVK_ANSI_X, defaultModifiers: optionKey, defaultDisplay: "⌥X")
-    static let fixedSize = HotKeyDef(id: "fixed", title: "预设尺寸截图", defaultKeyCode: kVK_ANSI_G, defaultModifiers: optionKey, defaultDisplay: "⌥G")
-    static let window = HotKeyDef(id: "window", title: "截图光标下的窗口", defaultKeyCode: kVK_ANSI_Z, defaultModifiers: optionKey, defaultDisplay: "⌥Z")
-    static let delayed = HotKeyDef(id: "delay", title: "延时截图", defaultKeyCode: kVK_ANSI_D, defaultModifiers: optionKey, defaultDisplay: "⌥D")
-    static let shell = HotKeyDef(id: "shell", title: "带壳截图", defaultKeyCode: kVK_ANSI_R, defaultModifiers: optionKey, defaultDisplay: "⌥R")
-    static let longShot = HotKeyDef(id: "long", title: "长截图", defaultKeyCode: kVK_ANSI_L, defaultModifiers: optionKey, defaultDisplay: "⌥L")
-    static let ocr = HotKeyDef(id: "ocr", title: "截图识别文字", defaultKeyCode: kVK_ANSI_O, defaultModifiers: optionKey, defaultDisplay: "⌥O")
-    static let translate = HotKeyDef(id: "translate", title: "截图翻译", defaultKeyCode: kVK_ANSI_T, defaultModifiers: optionKey, defaultDisplay: "⌥T")
-    static let record = HotKeyDef(id: "record", title: "录屏", defaultKeyCode: kVK_ANSI_V, defaultModifiers: optionKey, defaultDisplay: "⌥V")
-    static let board = HotKeyDef(id: "board", title: "屏幕画板", defaultKeyCode: kVK_ANSI_B, defaultModifiers: optionKey, defaultDisplay: "⌥B")
+    static let capture = HotKeyDef(id: "capture", title: L("截图"), defaultKeyCode: kVK_ANSI_A, defaultModifiers: optionKey, defaultDisplay: "⌥A")
+    static let lastRegion = HotKeyDef(id: "last", title: L("截图上次区域"), defaultKeyCode: kVK_ANSI_X, defaultModifiers: optionKey, defaultDisplay: "⌥X")
+    static let fixedSize = HotKeyDef(id: "fixed", title: L("预设尺寸截图"), defaultKeyCode: kVK_ANSI_G, defaultModifiers: optionKey, defaultDisplay: "⌥G")
+    static let window = HotKeyDef(id: "window", title: L("截图光标下的窗口"), defaultKeyCode: kVK_ANSI_Z, defaultModifiers: optionKey, defaultDisplay: "⌥Z")
+    static let delayed = HotKeyDef(id: "delay", title: L("延时截图"), defaultKeyCode: kVK_ANSI_D, defaultModifiers: optionKey, defaultDisplay: "⌥D")
+    static let shell = HotKeyDef(id: "shell", title: L("带壳截图"), defaultKeyCode: kVK_ANSI_R, defaultModifiers: optionKey, defaultDisplay: "⌥R")
+    static let longShot = HotKeyDef(id: "long", title: L("长截图"), defaultKeyCode: kVK_ANSI_L, defaultModifiers: optionKey, defaultDisplay: "⌥L")
+    static let ocr = HotKeyDef(id: "ocr", title: L("截图识别文字"), defaultKeyCode: kVK_ANSI_O, defaultModifiers: optionKey, defaultDisplay: "⌥O")
+    static let translate = HotKeyDef(id: "translate", title: L("截图翻译"), defaultKeyCode: kVK_ANSI_T, defaultModifiers: optionKey, defaultDisplay: "⌥T")
+    static let record = HotKeyDef(id: "record", title: L("录屏"), defaultKeyCode: kVK_ANSI_V, defaultModifiers: optionKey, defaultDisplay: "⌥V")
+    static let board = HotKeyDef(id: "board", title: L("屏幕画板"), defaultKeyCode: kVK_ANSI_B, defaultModifiers: optionKey, defaultDisplay: "⌥B")
     static let all = [capture, lastRegion, fixedSize, window, delayed, shell, longShot, record, ocr, translate, board]
 
     /// NSEvent 修饰键 → Carbon 修饰键

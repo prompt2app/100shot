@@ -7,9 +7,9 @@ enum AIProvider: String, CaseIterable {
     var title: String {
         switch self {
         case .gemini: return "Gemini（Nano Banana）"
-        case .qwen: return "阿里云百炼（通义千问图像）"
-        case .doubao: return "豆包（火山方舟 Seedream）"
-        case .openai: return "OpenAI 兼容（gpt-image / 中转站）"
+        case .qwen: return L("阿里云百炼（通义千问图像）")
+        case .doubao: return L("豆包（火山方舟 Seedream）")
+        case .openai: return L("OpenAI 兼容（gpt-image / 中转站）")
         }
     }
     var defaultBase: String {
@@ -30,10 +30,10 @@ enum AIProvider: String, CaseIterable {
     }
     var keyHint: String {
         switch self {
-        case .gemini: return "AIza…（在 Google AI Studio 申请）"
-        case .qwen: return "sk-…（在阿里云百炼控制台申请）"
-        case .doubao: return "在火山方舟控制台「API Key 管理」申请"
-        case .openai: return "sk-…（OpenAI 或中转站的 Key）"
+        case .gemini: return L("AIza…（在 Google AI Studio 申请）")
+        case .qwen: return L("sk-…（在阿里云百炼控制台申请）")
+        case .doubao: return L("在火山方舟控制台「API Key 管理」申请")
+        case .openai: return L("sk-…（OpenAI 或中转站的 Key）")
         }
     }
 }
@@ -51,7 +51,7 @@ enum AIClient {
 
     static func edit(png: Data, prompt: String, width: Int, height: Int, config: Configuration) async throws -> Data {
         let key = config.key
-        guard !key.isEmpty else { throw APIError(message: "请先填写 API Key") }
+        guard !key.isEmpty else { throw APIError(message: L("请先填写 API Key")) }
         var base = config.base
         while base.hasSuffix("/") { base.removeLast() }
         let model = config.model
@@ -72,7 +72,7 @@ enum AIClient {
             let json = try await post("\(base)/services/aigc/multimodal-generation/generation", key: key, body: body)
             let content = (((json["output"] as? [String: Any])?["choices"] as? [[String: Any]])?.first?["message"] as? [String: Any])?["content"] as? [[String: Any]] ?? []
             if let u = content.compactMap({ $0["image"] as? String }).first { return try await download(u) }
-            throw APIError(message: "模型没有返回图片")
+            throw APIError(message: L("模型没有返回图片"))
         case .doubao:
             let img = limit(png, maxSide: 4096)
             let body: [String: Any] = [
@@ -123,14 +123,14 @@ enum AIClient {
 
     static func designElements(png: Data, config: Configuration) async throws -> [DesignElement] {
         struct Layout: Decodable { let layers: [DesignElement] }
-        guard config.provider == .gemini else { throw APIError(message: "设计元素拆分目前需要在 AI 设置中选用 Gemini") }
+        guard config.provider == .gemini else { throw APIError(message: L("设计元素拆分目前需要在 AI 设置中选用 Gemini")) }
         let base = config.base.hasSuffix("/") ? String(config.base.dropLast()) : config.base
         var req = try request("\(base)/v1beta/models/\(config.model):generateContent", key: config.key)
         req.setValue(config.key, forHTTPHeaderField: "x-goog-api-key")
         if req.url?.host == "generativelanguage.googleapis.com" { req.setValue(nil, forHTTPHeaderField: "Authorization") }
         req.setValue("application/json", forHTTPHeaderField: "Content-Type")
         let prompt = """
-        Locate editable visual elements in this poster. Return only JSON: {"layers":[{"name":"简短中文图层名称","kind":"text" or "object","box_2d":[ymin,xmin,ymax,xmax]}]}. Use integers 0–1000 from the top left. Return at most 8 tight boxes in front-to-back order. Separate each title or subtitle line, logo, and distinct decorations (including a shape behind a logo). Treat each text line and logo as a whole. Omit the base background, shadows, and tiny details. Do not redraw or export images.
+        Locate editable visual elements in this poster. Return only JSON: {"layers":[{"name":"\(AppLanguage.current == .en ? "short English layer name" : AppLanguage.current == .ja ? "短い日本語のレイヤー名" : "简短中文图层名称")","kind":"text" or "object","box_2d":[ymin,xmin,ymax,xmax]}]}. Use integers 0–1000 from the top left. Return at most 8 tight boxes in front-to-back order. Separate each title or subtitle line, logo, and distinct decorations (including a shape behind a logo). Treat each text line and logo as a whole. Omit the base background, shadows, and tiny details. Do not redraw or export images.
         """
         req.httpBody = try JSONSerialization.data(withJSONObject: ["contents": [["parts": [["text": prompt], ["inlineData": ["mimeType": "image/png", "data": png.base64EncodedString()]]]]], "generationConfig": ["responseModalities": ["TEXT"]]])
         let json = try await send(req)
@@ -139,13 +139,13 @@ enum AIClient {
         let answer = parts.filter { ($0["thought"] as? Bool) != true }.compactMap { $0["text"] as? String }.joined()
         guard let begin = answer.firstIndex(of: "{"), let end = answer.lastIndex(of: "}"), begin < end,
               let layout = try? JSONDecoder().decode(Layout.self, from: Data(answer[begin...end].utf8)) else {
-            throw APIError(message: "Gemini 没有返回可用的元素位置，可改用按前景拆分")
+            throw APIError(message: L("Gemini 没有返回可用的元素位置，可改用按前景拆分"))
         }
         return Array(layout.layers.prefix(8))
     }
 
     private static func request(_ url: String, key: String) throws -> URLRequest {
-        guard let u = URL(string: url) else { throw APIError(message: "接口地址不正确") }
+        guard let u = URL(string: url) else { throw APIError(message: L("接口地址不正确")) }
         var req = URLRequest(url: u, timeoutInterval: 240)
         req.httpMethod = "POST"
         req.setValue("Bearer \(key)", forHTTPHeaderField: "Authorization")
@@ -164,9 +164,9 @@ enum AIClient {
         let json = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
         let err = ((json?["error"] as? [String: Any])?["message"] as? String) ?? (json?["message"] as? String)
         if let http = resp as? HTTPURLResponse, http.statusCode >= 300 {
-            throw APIError(message: "接口返回 \(http.statusCode)：\(err ?? String(data: data.prefix(300), encoding: .utf8) ?? "")")
+            throw APIError(message: LF("接口返回 %@：%@", "\(http.statusCode)", err ?? String(data: data.prefix(300), encoding: .utf8) ?? ""))
         }
-        guard let json else { throw APIError(message: "接口返回的内容看不懂：\(String(data: data.prefix(200), encoding: .utf8) ?? "")") }
+        guard let json else { throw APIError(message: LF("接口返回的内容看不懂：%@", String(data: data.prefix(200), encoding: .utf8) ?? "")) }
         if let err, json["data"] == nil, json["output"] == nil { throw APIError(message: err) }
         return json
     }
@@ -176,11 +176,11 @@ enum AIClient {
         let first = (json["data"] as? [[String: Any]])?.first
         if let b64 = first?["b64_json"] as? String, let d = Data(base64Encoded: b64) { return d }
         if let u = first?["url"] as? String { return try await download(u) }
-        throw APIError(message: "模型没有返回图片")
+        throw APIError(message: L("模型没有返回图片"))
     }
 
     private static func download(_ s: String) async throws -> Data {
-        guard let u = URL(string: s) else { throw APIError(message: "返回的图片地址不正确") }
+        guard let u = URL(string: s) else { throw APIError(message: L("返回的图片地址不正确")) }
         let (data, _) = try await URLSession.shared.data(from: u)
         return data
     }
@@ -217,7 +217,7 @@ enum GeminiClient {
 
     static func edit(png: Data, prompt: String, aspect: String, base: String, key: String, model: String) async throws -> Data {
         guard let url = URL(string: "\(base)/v1beta/models/\(model):generateContent") else {
-            throw APIError(message: "接口地址不正确")
+            throw APIError(message: L("接口地址不正确"))
         }
         var req = URLRequest(url: url, timeoutInterval: 240)
         req.httpMethod = "POST"
@@ -245,7 +245,7 @@ enum GeminiClient {
         let json = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
         if let http = resp as? HTTPURLResponse, http.statusCode >= 300 {
             let msg = ((json?["error"] as? [String: Any])?["message"] as? String) ?? String(data: data.prefix(300), encoding: .utf8) ?? ""
-            throw APIError(message: "接口返回 \(http.statusCode)：\(msg)")
+            throw APIError(message: LF("接口返回 %@：%@", "\(http.statusCode)", msg))
         }
         let candidates = json?["candidates"] as? [[String: Any]] ?? []
         var texts: [String] = []
@@ -257,33 +257,33 @@ enum GeminiClient {
                 if let t = p["text"] as? String { texts.append(t) }
             }
         }
-        throw APIError(message: texts.isEmpty ? "模型没有返回图片" : "模型没有返回图片：\(texts.joined().prefix(200))")
+        throw APIError(message: texts.isEmpty ? L("模型没有返回图片") : LF("模型没有返回图片：%@", String(texts.joined().prefix(200))))
     }
 }
 
 enum AIPresets {
-    static let keep = "截图里的所有文字、数字和界面内容必须原样保留，一个字都不能改、不能增删、不能模糊变形。"
+    static let keep = L("截图里的所有文字、数字和界面内容必须原样保留，一个字都不能改、不能增删、不能模糊变形。")
     /// 名称 + 显示给用户的要求（发给 AI 时再自动补上 keep，界面上不显示这段长话）
     static let items: [(String, String)] = [
-        ("精美背景", "放在柔和高级的渐变背景上，截图加圆角和柔和阴影，四周留出均匀边距，适合发朋友圈、公众号、小红书。"),
-        ("做成封面", "以截图为主体做一张吸引眼球的自媒体封面：醒目的背景、适度的装饰，截图放大作为画面焦点，风格现代有质感。"),
-        ("更清晰", "处理得更清晰锐利、色彩更干净通透，去掉噪点、模糊和压缩痕迹，布局保持不变。"),
-        ("设备展示", "放进一台精致的笔记本电脑或手机屏幕里（按截图比例选设备），做成产品展示图，背景简洁有氛围感。"),
+        (L("精美背景"), L("放在柔和高级的渐变背景上，截图加圆角和柔和阴影，四周留出均匀边距，适合发朋友圈、公众号、小红书。")),
+        (L("做成封面"), L("以截图为主体做一张吸引眼球的自媒体封面：醒目的背景、适度的装饰，截图放大作为画面焦点，风格现代有质感。")),
+        (L("更清晰"), L("处理得更清晰锐利、色彩更干净通透，去掉噪点、模糊和压缩痕迹，布局保持不变。")),
+        (L("设备展示"), L("放进一台精致的笔记本电脑或手机屏幕里（按截图比例选设备），做成产品展示图，背景简洁有氛围感。")),
     ]
     static func display(_ p: String) -> String {
         // 去掉自动补的那段「原样保留」，界面上只显示要求本身
         p.replacingOccurrences(of: keep, with: "").trimmingCharacters(in: .whitespacesAndNewlines)
     }
-    static let room = "保留原照片的户型、门窗位置、房间比例和拍摄视角，将毛坯房改成写实的装修效果照片。不要加文字、水印或拼图。"
-    static let roomStyles = ["现代简约", "原木自然", "奶油风", "轻法式"]
+    static let room = L("保留原照片的户型、门窗位置、房间比例和拍摄视角，将毛坯房改成写实的装修效果照片。不要加文字、水印或拼图。")
+    static let roomStyles = [L("现代简约"), L("原木自然"), L("奶油风"), L("轻法式")]
 
     static func requests(for prompt: String, count: Int, room: Bool) -> [(title: String, prompt: String)] {
         if room {
-            return roomStyles.prefix(count).map { ($0, "\(prompt) 装修风格：\($0)。只输出一张完整照片。") }
+            return roomStyles.prefix(count).map { ($0, LF("%@ 装修风格：%@。只输出一张完整照片。", prompt, $0)) }
         }
         let text = items.contains { $0.1 == prompt } ? "\(prompt)\(keep)" : prompt
         return (0..<count).map { i in
-            ("方案 \(i + 1)", count == 1 ? text : "\(text) 这是第 \(i + 1) 个独立方案，请做有区分度的风格或细节变化，只输出一张完整图片，不要拼图。")
+            (LF("方案 %@", "\(i + 1)"), count == 1 ? text : "\(text) 这是第 \(i + 1) 个独立方案，请做有区分度的风格或细节变化，只输出一张完整图片，不要拼图。")
         }
     }
 }
@@ -441,7 +441,7 @@ final class AIWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate, NSTextVie
     private var results: [CGImage] = []
     private let variants = NSPopUpButton(frame: .zero, pullsDown: false)
     private let count = NSPopUpButton(frame: .zero, pullsDown: false)
-    private let busyText = NSTextField(labelWithString: "AI 正在处理…")
+    private let busyText = NSTextField(labelWithString: L("AI 正在处理…"))
     private var roomMode = false
     private var result: CGImage? {
         let index = variants.indexOfSelectedItem
@@ -482,7 +482,7 @@ final class AIWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate, NSTextVie
         self.scale = scale
         let W: CGFloat = 920, H: CGFloat = 660
         super.init(contentRect: NSRect(x: 0, y: 0, width: W, height: H), styleMask: [.titled, .closable, .resizable, .miniaturizable, .fullSizeContentView], backing: .buffered, defer: false)
-        title = "AI 美化"
+        title = L("AI 美化")
         titlebarAppearsTransparent = true
         appearance = NSAppearance(named: .darkAqua)
         backgroundColor = AIStyle.bg
@@ -520,13 +520,13 @@ final class AIWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate, NSTextVie
         scroll.documentView = promptView
         inputBox.addSubview(scroll)
         let mic = AIChip("", icon: "mic.fill", target: self, action: #selector(dictate))
-        mic.toolTip = "语音说需求"
+        mic.toolTip = L("语音说需求")
         mic.frame = NSRect(x: inputBox.bounds.width - 38, y: 8, width: 30, height: 30)
         mic.autoresizingMask = [.minXMargin]
         inputBox.addSubview(mic)
         root.addSubview(inputBox)
 
-        runButton = AIChip("开始美化", icon: "sparkles", kind: .primary, target: self, action: #selector(run))
+        runButton = AIChip(L("开始美化"), icon: "sparkles", kind: .primary, target: self, action: #selector(run))
         runButton.radius = 12
         runButton.fontSize = 15
         runButton.keyEquivalent = "\r"
@@ -547,22 +547,22 @@ final class AIWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate, NSTextVie
             presets.append(c)
             x += c.frame.width + 8
         }
-        let room = AIChip("装修风格", target: self, action: #selector(roomClicked(_:)))
+        let room = AIChip(L("装修风格"), target: self, action: #selector(roomClicked(_:)))
         room.fit(height: 30)
         room.frame.origin = NSPoint(x: x, y: rowY)
         room.autoresizingMask = [.maxYMargin]
         root.addSubview(room)
         roomPreset = room
         x += room.frame.width + 8
-        count.addItems(withTitles: (1...4).map { "\($0) 张" })
-        count.setAccessibilityLabel("生成张数")
-        count.toolTip = "每张单独生成，按所选接口计费"
+        count.addItems(withTitles: (1...4).map { LF("%@ 张", "\($0)") })
+        count.setAccessibilityLabel(L("生成张数"))
+        count.toolTip = L("每张单独生成，按所选接口计费")
         count.frame = NSRect(x: x, y: rowY + 2, width: 66, height: 26)
         count.autoresizingMask = [.maxYMargin]
         root.addSubview(count)
         x += 74
         let gear = AIChip("", icon: "gearshape", target: self, action: #selector(toggleConfig))
-        gear.toolTip = "接口设置"
+        gear.toolTip = L("接口设置")
         gear.frame = NSRect(x: W - pad - 30, y: rowY, width: 30, height: 30)
         gear.autoresizingMask = [.minXMargin, .maxYMargin]
         root.addSubview(gear)
@@ -583,7 +583,7 @@ final class AIWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate, NSTextVie
 
         var cx = imageBox.frame.minX + 12
         for (i, t) in ["原图", "效果"].enumerated() {
-            let c = AIChip(t, target: self, action: #selector(compareClicked(_:)))
+            let c = AIChip(L(t), target: self, action: #selector(compareClicked(_:)))
             c.tag = i
             c.fontSize = 12
             c.fit(height: 26)
@@ -598,20 +598,20 @@ final class AIWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate, NSTextVie
         variants.autoresizingMask = [.minYMargin, .maxXMargin]
         variants.target = self
         variants.action = #selector(variantChanged)
-        variants.setAccessibilityLabel("生成结果")
+        variants.setAccessibilityLabel(L("生成结果"))
         variants.isHidden = true
         root.addSubview(variants)
         var ax = imageBox.frame.maxX - 12
         for (t, icon, sel) in [("贴到屏幕", "pin", #selector(pinResult)), ("保存", "square.and.arrow.down", #selector(saveResult)), ("复制", "doc.on.doc", #selector(copyResult)), ("拆图层", "square.on.square", #selector(splitLayers))] {
-            let c = AIChip(t, icon: icon, target: self, action: sel)
+            let c = AIChip(L(t), icon: icon, target: self, action: sel)
             c.fontSize = 12
             c.fit(height: 28)
             ax -= c.frame.width
             c.frame.origin = NSPoint(x: ax, y: imageBox.frame.maxY - 12 - 28)
             c.autoresizingMask = [.minYMargin, .minXMargin]
             c.isHidden = sel != #selector(splitLayers)
-            if t == "保存" { c.toolTip = "按住 ⌥ 点击：另存为" }
-            if sel == #selector(splitLayers) { c.toolTip = "拆分当前预览的图片：本机识别前景，再调用当前 AI 接口补全背景（可能计费）" }
+            if t == "保存" { c.toolTip = L("按住 ⌥ 点击：另存为") }
+            if sel == #selector(splitLayers) { c.toolTip = L("拆分当前预览的图片：本机识别前景，再调用当前 AI 接口补全背景（可能计费）") }
             root.addSubview(c)
             actions.append(c)
             ax -= 6
@@ -638,12 +638,12 @@ final class AIWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate, NSTextVie
         roundedBox(cp, radius: 14, fill: NSColor(srgbRed: 0.16, green: 0.16, blue: 0.17, alpha: 0.98))
         cp.frame.origin = NSPoint(x: imageBox.frame.midX - 230, y: imageBox.frame.midY - 115)
         cp.autoresizingMask = [.minXMargin, .maxXMargin, .minYMargin, .maxYMargin]
-        let head = NSTextField(labelWithString: "接口设置（用你自己的 Key，只存在本机）")
+        let head = NSTextField(labelWithString: L("接口设置（用你自己的 Key，只存在本机）"))
         head.font = .systemFont(ofSize: 13, weight: .semibold)
         head.textColor = AIStyle.text
         head.frame = NSRect(x: 18, y: 194, width: 424, height: 18)
         cp.addSubview(head)
-        let pl = NSTextField(labelWithString: "接口")
+        let pl = NSTextField(labelWithString: L("接口"))
         pl.font = .systemFont(ofSize: 12)
         pl.textColor = AIStyle.dim
         pl.frame = NSRect(x: 18, y: 158, width: 70, height: 16)
@@ -655,7 +655,7 @@ final class AIWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate, NSTextVie
         providerPop.target = self
         providerPop.action = #selector(providerChanged)
         cp.addSubview(providerPop)
-        for (i, (label, field)) in [("API Key", keyField as NSTextField), ("接口地址", baseField), ("模型", modelField)].enumerated() {
+        for (i, (label, field)) in [("API Key", keyField as NSTextField), (L("接口地址"), baseField), (L("模型"), modelField)].enumerated() {
             let y = 120 - CGFloat(i) * 34
             let l = NSTextField(labelWithString: label)
             l.font = .systemFont(ofSize: 12)
@@ -668,7 +668,7 @@ final class AIWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate, NSTextVie
             cp.addSubview(field)
         }
         fillConfigFields()
-        let done = AIChip("完成", kind: .primary, target: self, action: #selector(toggleConfig))
+        let done = AIChip(L("完成"), kind: .primary, target: self, action: #selector(toggleConfig))
         done.radius = 8
         done.frame = NSRect(x: 460 - 18 - 80, y: 14, width: 80, height: 28)
         cp.addSubview(done)
@@ -680,7 +680,7 @@ final class AIWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate, NSTextVie
 
         let last = AIPresets.display(Prefs.aiLastPrompt)
         setPrompt(last.isEmpty ? AIPresets.items[0].1 : last)
-        status.stringValue = Prefs.aiKey.isEmpty ? "先填写接口设置" : "选一个效果，或者直接写要求，一般 10～30 秒"
+        status.stringValue = Prefs.aiKey.isEmpty ? L("先填写接口设置") : L("选一个效果，或者直接写要求，一般 10～30 秒")
     }
 
     private func setPrompt(_ p: String) {
@@ -745,7 +745,7 @@ final class AIWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate, NSTextVie
         if !configPanel.isHidden { makeFirstResponder(keyField) }
         else {
             controlTextDidChange(Notification(name: .init("")))
-            status.stringValue = Prefs.aiKey.isEmpty ? "先填写接口设置" : "选一个效果，或者直接写要求，一般 10～30 秒"
+            status.stringValue = Prefs.aiKey.isEmpty ? L("先填写接口设置") : L("选一个效果，或者直接写要求，一般 10～30 秒")
         }
     }
 
@@ -773,8 +773,8 @@ final class AIWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate, NSTextVie
     @objc fileprivate func run() {
         guard task == nil else { return }
         let prompt = promptView.string.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !prompt.isEmpty else { status.stringValue = "请先写要求"; return }
-        guard !Prefs.aiKey.isEmpty else { configPanel.isHidden = false; status.stringValue = "先填写接口设置"; return }
+        guard !prompt.isEmpty else { status.stringValue = L("请先写要求"); return }
+        guard !Prefs.aiKey.isEmpty else { configPanel.isHidden = false; status.stringValue = L("先填写接口设置"); return }
         guard let png = Output.png(source) else { return }
         if !roomMode { Prefs.aiLastPrompt = prompt }
         controlTextDidChange(Notification(name: .init("")))
@@ -782,18 +782,18 @@ final class AIWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate, NSTextVie
         configPanel.isHidden = true
         status.toolTip = nil
         runButton.isEnabled = false
-        runButton.text = "处理中…"
+        runButton.text = L("处理中…")
         spinner.startAnimation(nil)
         busyCard.isHidden = false
         imageBox.busy = true
         let requests = AIPresets.requests(for: prompt, count: max(1, count.indexOfSelectedItem + 1), room: roomMode)
-        status.stringValue = "生成 \(requests.count) 张"
+        status.stringValue = LF("生成 %@ 张", "\(requests.count)")
         let w = source.width, h = source.height
         task = Task { @MainActor in
             defer {
                 task = nil
                 runButton.isEnabled = true
-                runButton.text = "再来一次"
+                runButton.text = L("再来一次")
                 spinner.stopAnimation(nil)
                 busyCard.isHidden = true
                 imageBox.busy = false
@@ -802,18 +802,18 @@ final class AIWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate, NSTextVie
             do {
                 for (index, request) in requests.enumerated() {
                     try Task.checkCancellation()
-                    busyText.stringValue = requests.count == 1 ? "AI 正在处理…" : "正在生成第 \(index + 1) / \(requests.count) 张…"
+                    busyText.stringValue = requests.count == 1 ? L("AI 正在处理…") : LF("正在生成第 %@ / %@ 张…", "\(index + 1)", "\(requests.count)")
                     let data = try await AIClient.edit(png: png, prompt: request.prompt, width: w, height: h, config: config)
                     try Task.checkCancellation()
                     guard let cg = NSBitmapImageRep(data: data)?.cgImage else {
-                        throw AIClient.APIError(message: "返回的图片无法读取")
+                        throw AIClient.APIError(message: L("返回的图片无法读取"))
                     }
                     generated.append((request.title, cg))
                 }
-                status.stringValue = "已生成 \(generated.count) 张"
+                status.stringValue = LF("已生成 %@ 张", "\(generated.count)")
             } catch {
                 guard !Task.isCancelled else { return }
-                status.stringValue = generated.isEmpty ? error.localizedDescription : "已生成 \(generated.count)/\(requests.count) 张，后续生成失败"
+                status.stringValue = generated.isEmpty ? error.localizedDescription : LF("已生成 %@/%@ 张，后续生成失败", "\(generated.count)", "\(requests.count)")
                 status.toolTip = error.localizedDescription
             }
             if !generated.isEmpty {
@@ -842,13 +842,13 @@ final class AIWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate, NSTextVie
     @objc private func copyResult() {
         guard let r = result else { return }
         Output.copy(r, scale: 1)
-        Toast.show("已复制")
+        Toast.show(L("已复制"))
     }
     @objc private func saveResult() {
         guard let r = result else { return }
         if NSEvent.modifierFlags.contains(.option) { Output.saveAs(r); return }
         guard let u = Output.save(r) else { return }
-        Toast.show("已保存：\(u.lastPathComponent)")
+        Toast.show(LF("已保存：%@", u.lastPathComponent))
     }
     @objc private func pinResult() {
         guard let r = result else { return }

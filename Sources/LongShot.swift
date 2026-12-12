@@ -78,7 +78,7 @@ final class LongShotController: NSObject {
             filter = SCContentFilter(display: display, excludingApplications: mine, exceptingWindows: [])
             LongShotLog.write("排除自己的程序：\(mine.count) 个")
         } catch {
-            Toast.show("长截图启动失败：\(error.localizedDescription)", seconds: 3)
+            Toast.show(LF("长截图启动失败：%@", error.localizedDescription), seconds: 3)
             teardown()
             return
         }
@@ -127,15 +127,15 @@ final class LongShotController: NSObject {
         // 方向：灰色轨道里两个选项，选中的是白色小块
         let track = SegmentTrack(frame: .zero)
         place(track, w: 156, height: 32)
-        vRadio = PillButton(title: "竖向", symbol: "arrow.up.and.down", style: .segment, target: self, action: #selector(directionChanged(_:)))
-        hRadio = PillButton(title: "横向", symbol: "arrow.left.and.right", style: .segment, target: self, action: #selector(directionChanged(_:)))
+        vRadio = PillButton(title: L("竖向"), symbol: "arrow.up.and.down", style: .segment, target: self, action: #selector(directionChanged(_:)))
+        hRadio = PillButton(title: L("横向"), symbol: "arrow.left.and.right", style: .segment, target: self, action: #selector(directionChanged(_:)))
         vRadio.frame = NSRect(x: 3, y: 3, width: 75, height: 26)
         hRadio.frame = NSRect(x: 78, y: 3, width: 75, height: 26)
         vRadio.selected = true
         track.addSubview(vRadio)
         track.addSubview(hRadio)
         x += 2
-        autoButton = PillButton(title: "自动滚动", symbol: "play.fill", style: .accent, target: self, action: #selector(toggleAuto))
+        autoButton = PillButton(title: L("自动滚动"), symbol: "play.fill", style: .accent, target: self, action: #selector(toggleAuto))
         place(autoButton, w: 104, height: 32)
         let sep = NSBox(frame: .zero)
         sep.boxType = .separator
@@ -151,10 +151,10 @@ final class LongShotController: NSObject {
             b.action = sel
             place(b, w: 30, height: 30)
         }
-        icon("square.and.arrow.up", "分享", #selector(shareAction))
-        icon("square.and.arrow.down", "保存到文件夹", #selector(saveAction))
-        icon("xmark", "取消（Esc）", #selector(cancelAction), .systemRed)
-        icon("checkmark", "完成并复制（回车）", #selector(finishAction), .systemGreen)
+        icon("square.and.arrow.up", L("分享"), #selector(shareAction))
+        icon("square.and.arrow.down", L("保存到文件夹"), #selector(saveAction))
+        icon("xmark", L("取消（Esc）"), #selector(cancelAction), .systemRed)
+        icon("checkmark", L("完成并复制（回车）"), #selector(finishAction), .systemGreen)
         x += 6
         let size = NSSize(width: x, height: h)
         bg.frame = NSRect(origin: .zero, size: size)
@@ -245,14 +245,14 @@ final class LongShotController: NSObject {
 
     private func updateStatus() {
         let h = stitcher.totalHeight
-        previewLabel.stringValue = h == 0 ? "准备中…" : (horizontal ? "已拼接 \(h) 像素宽" : "已拼接 \(h) 像素高")
+        previewLabel.stringValue = h == 0 ? L("准备中…") : (horizontal ? LF("已拼接 %@ 像素宽", "\(h)") : LF("已拼接 %@ 像素高", "\(h)"))
         // 已经拼进内容后不能再换方向
         let canSwitch = stitcher.bodyRows == 0
         vRadio?.isEnabled = canSwitch || vRadio.selected
         hRadio?.isEnabled = canSwitch || hRadio.selected
     }
 
-    private func showFail(_ on: Bool, _ text: String = "拼接失败，请回到中断处缓慢滚动屏幕") {
+    private func showFail(_ on: Bool, _ text: String = L("拼接失败，请回到中断处缓慢滚动屏幕")) {
         if on { failView.text = text }
         guard failView.isHidden == on || on else { return }
         if on, let v = frameWindow?.contentView {
@@ -340,7 +340,7 @@ final class LongShotController: NSObject {
                 }
                 if auto { overshoot(); break }
                 // 偶尔一帧对不上（画面在加载）先不吓人，连续几帧才提示
-                if noMatchCount >= 3 { showFail(true, "拼接失败，请回到中断处缓慢滚动屏幕") }
+                if noMatchCount >= 3 { showFail(true, L("拼接失败，请回到中断处缓慢滚动屏幕")) }
             case .backward:
                 if auto && recovering {
                     // 退回到上一帧上方了，接下来小步往前就能接上
@@ -352,7 +352,7 @@ final class LongShotController: NSObject {
                     if backwardCount >= 2 { scrollSign = -scrollSign; backwardCount = 0; lastStep = 0; LongShotLog.write("自动滚动方向反了，掉头") }
                     break
                 }
-                showFail(true, horizontal ? "页面往回翻了，请继续往右翻，接着往后截" : "页面往回翻了，请继续往下翻，接着往后截")
+                showFail(true, horizontal ? L("页面往回翻了，请继续往右翻，接着往后截") : L("页面往回翻了，请继续往下翻，接着往后截"))
             case .appended(let px):
                 if recovering { recovering = false; lastStep = 0 }
                 calibrate(appendedPx: px)
@@ -367,7 +367,7 @@ final class LongShotController: NSObject {
             }
             updateStatus()
             if stitcher.totalHeight >= LongShotController.maxHeight {
-                Toast.show("已达到最大长度")
+                Toast.show(L("已达到最大长度"))
                 finish()
             }
         }
@@ -442,11 +442,11 @@ final class LongShotController: NSObject {
     @objc private func toggleAuto() {
         if !auto && !Permission.accessibility {
             Permission.requestAccessibility()
-            Toast.show("自动滚动需要「辅助功能」权限，也可以手动滚", seconds: 3)
+            Toast.show(L("自动滚动需要「辅助功能」权限，也可以手动滚"), seconds: 3)
             return
         }
         auto.toggle()
-        autoButton.set(title: auto ? "停止滚动" : "自动滚动", symbol: auto ? "stop.fill" : "play.fill", running: auto)
+        autoButton.set(title: auto ? L("停止滚动") : L("自动滚动"), symbol: auto ? "stop.fill" : "play.fill", running: auto)
         unchangedCount = 0
         autoStarted = auto ? Date() : nil
         if auto {
@@ -503,7 +503,7 @@ final class LongShotController: NSObject {
         var img = stitcher.makeImage()
         if horizontal, let i = img { img = Stitcher.transpose(i, colorSpace: stitcher.colorSpace) }
         teardown()
-        if img == nil { Toast.show("没有截到内容") }
+        if img == nil { Toast.show(L("没有截到内容")) }
         return img
     }
 
@@ -522,7 +522,7 @@ final class LongShotController: NSObject {
 
     @objc private func saveAction() {
         guard let img = takeResult() else { return }
-        if let u = Output.save(img) { Toast.show("已保存：\(u.lastPathComponent)") }
+        if let u = Output.save(img) { Toast.show(LF("已保存：%@", u.lastPathComponent)) }
     }
 
     @objc private func shareAction() {
@@ -640,7 +640,7 @@ final class PillButton: NSButton {
 
 /// 拼接失败时框中间的大字提示
 private final class FailMessageView: NSView {
-    private let label = NSTextField(labelWithString: "拼接失败，请回到中断处缓慢滚动屏幕")
+    private let label = NSTextField(labelWithString: L("拼接失败，请回到中断处缓慢滚动屏幕"))
     var text: String {
         get { label.stringValue }
         set { label.stringValue = newValue }
@@ -692,7 +692,7 @@ final class LongResultWindow: NSWindow, NSWindowDelegate {
         if share {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { w.shareAction() }
         } else {
-            Toast.show("长截图已复制到剪贴板")
+            Toast.show(L("长截图已复制到剪贴板"))
         }
     }
 
@@ -704,7 +704,7 @@ final class LongResultWindow: NSWindow, NSWindowDelegate {
         let width = min(max(pt.width, 360), vf.width * 0.6) + 20
         let height = min(pt.height + 60, vf.height * 0.9)
         super.init(contentRect: NSRect(x: 0, y: 0, width: width, height: height), styleMask: [.titled, .closable, .resizable, .miniaturizable], backing: .buffered, defer: false)
-        title = "长截图 \(img.width) × \(img.height)"
+        title = LF("长截图 %@ × %@", "\(img.width)", "\(img.height)")
         isReleasedWhenClosed = false
         delegate = self
         center()
@@ -727,7 +727,7 @@ final class LongResultWindow: NSWindow, NSWindowDelegate {
         root.addSubview(scroll)
 
         var x: CGFloat = 12
-        for (t, sel) in [("复制", #selector(copyAction)), ("保存", #selector(saveAction)), ("另存为…", #selector(saveAsAction)), ("贴到屏幕", #selector(pinAction)), ("分享…", #selector(shareAction)), ("AI 美化", #selector(aiAction))] {
+        for (t, sel) in [(L("复制"), #selector(copyAction)), (L("保存"), #selector(saveAction)), (L("另存为…"), #selector(saveAsAction)), (L("贴到屏幕"), #selector(pinAction)), (L("分享…"), #selector(shareAction)), (L("AI 美化"), #selector(aiAction))] {
             let b = NSButton(title: t, target: self, action: sel)
             if sel == #selector(shareAction) { shareButton = b }
             b.bezelStyle = .rounded
@@ -739,8 +739,8 @@ final class LongResultWindow: NSWindow, NSWindowDelegate {
         contentView = root
     }
 
-    @objc private func copyAction() { Output.copy(image, scale: scale); Toast.show("已复制") }
-    @objc private func saveAction() { if let u = Output.save(image) { Toast.show("已保存：\(u.lastPathComponent)") } }
+    @objc private func copyAction() { Output.copy(image, scale: scale); Toast.show(L("已复制")) }
+    @objc private func saveAction() { if let u = Output.save(image) { Toast.show(LF("已保存：%@", u.lastPathComponent)) } }
     @objc private func saveAsAction() { Output.saveAs(image) }
     @objc private func pinAction() {
         let c = NSEvent.mouseLocation

@@ -12,7 +12,7 @@
 
 > Generated online with **[Prompt2App](https://prompt2app.dev)** — describe the app you want in one sentence and AI builds it.
 
-> The app interface is currently in Chinese only.
+> The app interface is available in English, Japanese and Simplified Chinese (follows your system language; change it in Settings → General).
 
 - **Completely free**: no subscription, no ads, no sign-up, fully open source
 - **TikTok / Xiaohongshu style text**: bold headlines, sticker labels, subtitles, calligraphy, handwriting — font, color and outline applied in one click

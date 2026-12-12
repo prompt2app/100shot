@@ -34,7 +34,7 @@ private struct LayerDraft {
         let context = CIContext()
         let scaled = input.transformed(by: CGAffineTransform(scaleX: scale, y: scale))
         guard let source = context.createCGImage(scaled, from: CGRect(origin: .zero, size: size)) else {
-            throw AIClient.APIError(message: "无法读取要拆分的图片")
+            throw AIClient.APIError(message: L("无法读取要拆分的图片"))
         }
         let original = CIImage(cgImage: source)
         let rect = original.extent
@@ -42,7 +42,7 @@ private struct LayerDraft {
         let request = VNGenerateForegroundInstanceMaskRequest()
         try handler.perform([request])
         guard let observation = request.results?.first, !observation.allInstances.isEmpty else {
-            throw AIClient.APIError(message: "没有识别到可移动的前景主体，试试主体轮廓更清晰的图片")
+            throw AIClient.APIError(message: L("没有识别到可移动的前景主体，试试主体轮廓更清晰的图片"))
         }
         let groups = observation.allInstances.prefix(5).map { IndexSet(integer: $0) }
         let rest = observation.allInstances.dropFirst(5)
@@ -52,7 +52,7 @@ private struct LayerDraft {
             let mask = CIImage(cvPixelBuffer: raw).cropped(to: rect)
             let image = original.applyingFilter("CIBlendWithMask", parameters: [kCIInputBackgroundImageKey: CIImage.empty(), kCIInputMaskImageKey: mask]).cropped(to: rect)
             guard let content = context.createCGImage(image, from: rect) else {
-                throw AIClient.APIError(message: "无法创建前景图层")
+                throw AIClient.APIError(message: L("无法创建前景图层"))
             }
             return LayerSubject(image: content, frame: rect)
         }
@@ -66,7 +66,7 @@ private struct LayerDraft {
         let scale = min(1, 2048 / max(input.extent.width, input.extent.height))
         let scaled = input.transformed(by: CGAffineTransform(scaleX: scale, y: scale))
         guard let source = context.createCGImage(scaled, from: CGRect(origin: .zero, size: CGSize(width: max(1, floor(scaled.extent.width)), height: max(1, floor(scaled.extent.height))))) else {
-            throw AIClient.APIError(message: "无法读取要拆分的图片")
+            throw AIClient.APIError(message: L("无法读取要拆分的图片"))
         }
         let original = CIImage(cgImage: source), rect = original.extent
         let w = rect.width, h = rect.height
@@ -107,7 +107,7 @@ private struct LayerDraft {
             subjects.append(LayerSubject(image: content, frame: box, name: name.isEmpty ? nil : name))
             combined = exclusive.applyingFilter("CIMaximumCompositing", parameters: [kCIInputBackgroundImageKey: combined]).cropped(to: rect)
         }
-        guard !subjects.isEmpty else { throw AIClient.APIError(message: "没有提取到可移动的设计元素，可改用按前景拆分") }
+        guard !subjects.isEmpty else { throw AIClient.APIError(message: L("没有提取到可移动的设计元素，可改用按前景拆分")) }
         return try makeGuide(source: source, subjects: Array(subjects.reversed()), mask: combined, context: context)
     }
 
@@ -163,26 +163,26 @@ private struct LayerDraft {
         let marker = CIImage(color: CIColor(red: 1, green: 0, blue: 1)).cropped(to: rect)
         let marked = marker.applyingFilter("CIBlendWithMask", parameters: [kCIInputBackgroundImageKey: original, kCIInputMaskImageKey: mask])
         guard let guideImage = context.createCGImage(marked, from: rect), let guide = Output.png(guideImage) else {
-            throw AIClient.APIError(message: "无法准备背景补全图片")
+            throw AIClient.APIError(message: L("无法准备背景补全图片"))
         }
         return LayerDraft(source: source, subjects: subjects, mask: mask, guide: guide)
     }
 
     func background(with data: Data) throws -> CGImage {
         guard let fill = NSBitmapImageRep(data: data)?.cgImage else {
-            throw AIClient.APIError(message: "无法读取 AI 返回的背景图片")
+            throw AIClient.APIError(message: L("无法读取 AI 返回的背景图片"))
         }
         let input = CIImage(cgImage: fill)
         let original = CIImage(cgImage: source)
         let rect = original.extent
         let x = rect.width / input.extent.width, y = rect.height / input.extent.height
         guard abs(log(x / y)) < 0.33 else {
-            throw AIClient.APIError(message: "AI 返回的背景比例和原图差异太大，换一个支持原图比例的模型再试")
+            throw AIClient.APIError(message: L("AI 返回的背景比例和原图差异太大，换一个支持原图比例的模型再试"))
         }
         let aligned = input.transformed(by: CGAffineTransform(scaleX: x, y: y))
         let composite = aligned.applyingFilter("CIBlendWithMask", parameters: [kCIInputBackgroundImageKey: original, kCIInputMaskImageKey: mask])
         guard let background = CIContext().createCGImage(composite, from: rect) else {
-            throw AIClient.APIError(message: "无法合成补全的背景")
+            throw AIClient.APIError(message: L("无法合成补全的背景"))
         }
         return background
     }
@@ -201,7 +201,7 @@ private final class LayerCanvas: NSView {
         self.subjects = subjects
         offsets = Array(repeating: .zero, count: subjects.count)
         super.init(frame: .zero)
-        setAccessibilityLabel("图层画布")
+        setAccessibilityLabel(L("图层画布"))
     }
 
     required init?(coder: NSCoder) { fatalError() }
@@ -281,15 +281,15 @@ final class AILayerWindow: NSWindow, NSWindowDelegate {
     private var task: Task<Void, Never>?
     private var canvas: LayerCanvas?
     private var layerRows: [NSButton] = []
-    private let message = NSTextField(wrappingLabelWithString: "正在识别前景…")
+    private let message = NSTextField(wrappingLabelWithString: L("正在识别前景…"))
 
     static func open(_ source: CGImage, config: AIClient.Configuration) {
         let choose = NSAlert()
-        choose.messageText = "选择拆分方式"
-        choose.informativeText = "前景拆分适合人物和物体。设计元素拆分适合海报，可尝试拆出标题、图标和装饰。两种方式都使用 AI 补全背景；设计元素模式还会调用 Gemini 定位。"
-        choose.addButton(withTitle: "按前景拆分")
-        if config.provider == .gemini { choose.addButton(withTitle: "按设计元素拆分") }
-        choose.addButton(withTitle: "取消").keyEquivalent = "\u{1b}"
+        choose.messageText = L("选择拆分方式")
+        choose.informativeText = L("前景拆分适合人物和物体。设计元素拆分适合海报，可尝试拆出标题、图标和装饰。两种方式都使用 AI 补全背景；设计元素模式还会调用 Gemini 定位。")
+        choose.addButton(withTitle: L("按前景拆分"))
+        if config.provider == .gemini { choose.addButton(withTitle: L("按设计元素拆分")) }
+        choose.addButton(withTitle: L("取消")).keyEquivalent = "\u{1b}"
         let choice = choose.runModal()
         let design = choice == .alertSecondButtonReturn && config.provider == .gemini
         guard choice == .alertFirstButtonReturn || design else { return }
@@ -300,8 +300,8 @@ final class AILayerWindow: NSWindow, NSWindowDelegate {
             do {
                 var elements: [AIClient.DesignElement]?
                 if design {
-                    window.message.stringValue = "正在用 Gemini 定位设计元素…"
-                    guard let png = Output.png(source) else { throw AIClient.APIError(message: "无法读取图片") }
+                    window.message.stringValue = L("正在用 Gemini 定位设计元素…")
+                    guard let png = Output.png(source) else { throw AIClient.APIError(message: L("无法读取图片")) }
                     elements = try await AIClient.designElements(png: AIClient.limit(png, maxSide: 1536), config: config)
                 }
                 try Task.checkCancellation()
@@ -312,7 +312,7 @@ final class AILayerWindow: NSWindow, NSWindowDelegate {
                 }
                 let draft = try await withTaskCancellationHandler { try await analysis.value } onCancel: { analysis.cancel() }
                 try Task.checkCancellation()
-                window.message.stringValue = "正在用所选 AI 接口补全背景…"
+                window.message.stringValue = L("正在用所选 AI 接口补全背景…")
                 let data = try await AIClient.edit(png: draft.guide, prompt: "只修复图中亮品红色遮挡标记的区域，用周围背景自然补齐。不要保留或重画被遮挡的前景主体。其他区域和图片尺寸比例保持不变，不改变视角，不裁切，不加文字。只返回一张补全后的背景图。", width: draft.source.width, height: draft.source.height, config: config)
                 try Task.checkCancellation()
                 window.show(background: try draft.background(with: data), subjects: draft.subjects)
@@ -326,7 +326,7 @@ final class AILayerWindow: NSWindow, NSWindowDelegate {
     private init() {
         let rect = NSRect(x: 0, y: 0, width: 820, height: 610)
         super.init(contentRect: rect, styleMask: [.titled, .closable, .resizable, .miniaturizable], backing: .buffered, defer: false)
-        title = "AI 图层编辑"
+        title = L("AI 图层编辑")
         appearance = NSAppearance(named: .darkAqua)
         isReleasedWhenClosed = false
         minSize = NSSize(width: 620, height: 420)
@@ -354,12 +354,12 @@ final class AILayerWindow: NSWindow, NSWindowDelegate {
         sidebar.layer?.cornerRadius = 8
         root.addSubview(sidebar)
 
-        let heading = NSTextField(labelWithString: "图层（\(subjects.count + 1)）")
+        let heading = NSTextField(labelWithString: LF("图层（%@）", "\(subjects.count + 1)"))
         heading.font = .systemFont(ofSize: 14, weight: .semibold)
         heading.frame = NSRect(x: 12, y: sidebar.bounds.height - 29, width: 166, height: 18)
         heading.autoresizingMask = [.minYMargin]
         sidebar.addSubview(heading)
-        let detail = NSTextField(labelWithString: "\(subjects.count) 个可移动图层 · 1 个背景")
+        let detail = NSTextField(labelWithString: LF("%@ 个可移动图层 · 1 个背景", "\(subjects.count)"))
         detail.font = .systemFont(ofSize: 11)
         detail.textColor = .secondaryLabelColor
         detail.frame = NSRect(x: 12, y: sidebar.bounds.height - 49, width: 166, height: 16)
@@ -376,7 +376,7 @@ final class AILayerWindow: NSWindow, NSWindowDelegate {
         scroll.documentView = list
         sidebar.addSubview(scroll)
         layerRows = subjects.indices.map { index in
-            let row = layerRow(subjects[index].name ?? "前景 \(index + 1)", image: subjects[index].image, width: list.bounds.width)
+            let row = layerRow(subjects[index].name ?? LF("前景 %@", "\(index + 1)"), image: subjects[index].image, width: list.bounds.width)
             row.frame.origin.y = CGFloat(subjects.count - 1 - index) * rowHeight
             row.tag = index
             row.target = self
@@ -384,21 +384,21 @@ final class AILayerWindow: NSWindow, NSWindowDelegate {
             list.addSubview(row)
             return row
         }
-        let backgroundRow = layerRow("背景（固定）", image: background, width: list.bounds.width)
+        let backgroundRow = layerRow(L("背景（固定）"), image: background, width: list.bounds.width)
         backgroundRow.frame.origin.y = CGFloat(subjects.count) * rowHeight
         backgroundRow.isEnabled = false
         list.addSubview(backgroundRow)
         canvas.selectedLayerChanged = { [weak self] in self?.updateLayerSelection($0) }
         updateLayerSelection(canvas.selected)
 
-        let reset = NSButton(title: "复位当前层", target: self, action: #selector(resetLayer))
+        let reset = NSButton(title: L("复位当前层"), target: self, action: #selector(resetLayer))
         reset.frame = NSRect(x: 12, y: 12, width: 102, height: 26)
         root.addSubview(reset)
-        let help = NSTextField(labelWithString: "点击图片或右侧列表选择前景，再拖动")
+        let help = NSTextField(labelWithString: L("点击图片或右侧列表选择前景，再拖动"))
         help.textColor = .secondaryLabelColor
         help.frame = NSRect(x: 124, y: 16, width: 270, height: 18)
         root.addSubview(help)
-        let save = NSButton(title: "保存合成图…", target: self, action: #selector(saveComposite))
+        let save = NSButton(title: L("保存合成图…"), target: self, action: #selector(saveComposite))
         save.frame = NSRect(x: root.bounds.maxX - 126, y: 12, width: 114, height: 26)
         save.autoresizingMask = [.minXMargin]
         root.addSubview(save)

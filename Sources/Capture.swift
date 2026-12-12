@@ -72,10 +72,10 @@ enum Permission {
         if CGPreflightScreenCaptureAccess() { return true }
         CGRequestScreenCaptureAccess()
         let a = NSAlert()
-        a.messageText = "需要「屏幕录制」权限"
-        a.informativeText = "100shot（百截）需要屏幕录制权限才能截图。\n请在「系统设置 → 隐私与安全性 → 屏幕与系统录音」里打开「100shot」，然后重新截图（有时需要重启100shot）。"
-        a.addButton(withTitle: "打开系统设置")
-        a.addButton(withTitle: "稍后")
+        a.messageText = L("需要「屏幕录制」权限")
+        a.informativeText = L("100shot（百截）需要屏幕录制权限才能截图。\n请在「系统设置 → 隐私与安全性 → 屏幕与系统录音」里打开「100shot」，然后重新截图（有时需要重启100shot）。")
+        a.addButton(withTitle: L("打开系统设置"))
+        a.addButton(withTitle: L("稍后"))
         NSApp.activate(ignoringOtherApps: true)
         if a.runModal() == .alertFirstButtonReturn {
             NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture")!)
@@ -139,7 +139,7 @@ enum Output {
             try data.write(to: url)
             return url
         } catch {
-            Toast.show("保存失败：\(error.localizedDescription)")
+            Toast.show(LF("保存失败：%@", error.localizedDescription))
             return nil
         }
     }
@@ -153,7 +153,7 @@ enum Output {
         NSApp.activate(ignoringOtherApps: true)
         if panel.runModal() == .OK, let url = panel.url, let data = encoded(cg) {
             try? data.write(to: url)
-            Toast.show("已保存：\(url.lastPathComponent)")
+            Toast.show(LF("已保存：%@", url.lastPathComponent))
         }
     }
 }

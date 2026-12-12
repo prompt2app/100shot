@@ -22,7 +22,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         registerHotKeys()
         NotificationCenter.default.addObserver(self, selector: #selector(hotKeysChanged), name: HotKeys.changed, object: nil)
         if !failedHotKeys.isEmpty {
-            Toast.show("快捷键被占用：\(failedHotKeys.joined(separator: "、"))", seconds: 4)
+            Toast.show(LF("快捷键被占用：%@", failedHotKeys.joined(separator: L("、"))), seconds: 4)
         }
         // 首次启动就请求屏幕录制权限
         if !CGPreflightScreenCaptureAccess() { CGRequestScreenCaptureAccess() }
@@ -88,7 +88,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     @objc private func hotKeysChanged() {
         registerHotKeys()
-        if !failedHotKeys.isEmpty { Toast.show("快捷键被占用：\(failedHotKeys.joined(separator: "、"))", seconds: 4) }
+        if !failedHotKeys.isEmpty { Toast.show(LF("快捷键被占用：%@", failedHotKeys.joined(separator: L("、"))), seconds: 4) }
     }
 
     /// 菜单栏图标：和程序图标同款的选框角 + 星光，模板图自动适配深浅色菜单栏
@@ -148,20 +148,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             "long": #selector(captureLong), "ocr": #selector(captureOCR), "translate": #selector(captureTranslate), "record": #selector(captureRecord), "board": #selector(screenBoard),
         ]
         for def in HotKeys.all {
-            let title = def.id == "long" ? "长截图（滚动截图）" : def.title
+            let title = def.id == "long" ? L("长截图（滚动截图）") : def.title
             item(def.disabled ? title : "\(title)    \(def.display)", sels[def.id]!)
         }
-        item("空白黑板", #selector(blackboard))
-        item("空白白板", #selector(whiteboard))
+        item(L("空白黑板"), #selector(blackboard))
+        item(L("空白白板"), #selector(whiteboard))
         m.addItem(.separator())
-        item("打开图片标注…", #selector(openImage))
-        item("打开图片做 AI 美化…", #selector(openAIImage))
-        item("打开截图文件夹", #selector(openFolder))
-        item("设置…", #selector(openSettings), ",", mods: [.command])
+        item(L("打开图片标注…"), #selector(openImage))
+        item(L("打开图片做 AI 美化…"), #selector(openAIImage))
+        item(L("打开截图文件夹"), #selector(openFolder))
+        item(L("设置…"), #selector(openSettings), ",", mods: [.command])
         m.addItem(.separator())
-        item("关于 100shot 百截", #selector(about))
-        item("反馈问题…", #selector(feedback))
-        item("退出", #selector(quit), "q", mods: [.command])
+        item(L("关于 100shot 百截"), #selector(about))
+        item(L("反馈问题…"), #selector(feedback))
+        item(L("退出"), #selector(quit), "q", mods: [.command])
         statusItem.menu = m
     }
 
@@ -197,7 +197,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                   kCGImageSourceCreateThumbnailFromImageAlways: true,
                   kCGImageSourceCreateThumbnailWithTransform: true,
               ] as CFDictionary) else {
-            Toast.show("无法打开这张图片")
+            Toast.show(L("无法打开这张图片"))
             return nil
         }
         return img
@@ -210,7 +210,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private func delayedCapture() {
         let n = Prefs.delaySeconds
         for i in 0..<n {
-            DispatchQueue.main.asyncAfter(deadline: .now() + Double(i)) { Toast.show("\(n - i) 秒后截图", seconds: 0.9) }
+            DispatchQueue.main.asyncAfter(deadline: .now() + Double(i)) { Toast.show(LF("%@ 秒后截图", "\(n - i)"), seconds: 0.9) }
         }
         DispatchQueue.main.asyncAfter(deadline: .now() + Double(n)) {
             CaptureSession.start(preselect: .fullScreenUnderMouse)
@@ -229,16 +229,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     @objc private func feedback() {
         let v = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? ""
-        P2AFeedback.open(app: "100shot", version: v, lang: "zh")
+        P2AFeedback.open(app: "100shot", version: v, lang: AppLanguage.current == .ja ? "ja" : AppLanguage.current == .en ? "en" : "zh")
     }
 
     @objc private func about() {
         NSApp.activate(ignoringOtherApps: true)
         let v = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? ""
         NSApp.orderFrontStandardAboutPanel(options: [
-            .applicationName: "100shot 百截",
+            .applicationName: AppLanguage.current == .zh ? "100shot 百截" : "100shot",
             .applicationVersion: v,
-            .credits: NSAttributedString(string: "免费开源的 Mac 截图工具：截图标注、自媒体风格文字、贴图、识别文字、长截图、AI 美化。\n内置字体：得意黑、站酷快乐体、站酷庆科黄油体、马善政毛笔、思源黑体（均为 SIL OFL 开源协议）。",
+            .credits: NSAttributedString(string: L("免费开源的 Mac 截图工具：截图标注、自媒体风格文字、贴图、识别文字、长截图、AI 美化。\n内置字体：得意黑、站酷快乐体、站酷庆科黄油体、马善政毛笔、思源黑体（均为 SIL OFL 开源协议）。"),
                                          attributes: [.font: NSFont.systemFont(ofSize: 11)]),
         ])
     }

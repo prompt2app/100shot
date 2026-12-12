@@ -23,7 +23,7 @@ enum Palette {
     static let mosaicWidths: [CGFloat] = [14, 24, 40]
     static let numberRadius: [CGFloat] = [11, 14, 18]
     static let textSizes: [CGFloat] = [18, 26, 38, 56]
-    static let textSizeNames = ["小", "中", "大", "特大"]
+    static let textSizeNames = [L("小"), L("中"), L("大"), L("特大")]
 
     static func isLight(_ c: NSColor) -> Bool {
         guard let s = c.usingColorSpace(.sRGB) else { return false }
@@ -64,16 +64,16 @@ enum Fonts {
 
     static let all: [FontChoice] = {
         let candidates: [FontChoice] = [
-            FontChoice(name: "思源黑体 特粗", font: notoBlack),
-            FontChoice(name: "苹方 粗体", font: named("PingFangSC-Semibold")),
-            FontChoice(name: "得意黑", font: named("SmileySans-Oblique")),
-            FontChoice(name: "站酷快乐体", font: named("ZCOOLKuaiLe-Regular")),
-            FontChoice(name: "庆科黄油体", font: named("ZCOOLQingKeHuangYou-Regular")),
-            FontChoice(name: "马善政毛笔", font: named("MaShanZheng-Regular")),
-            FontChoice(name: "宋体 特粗", font: named("STSongti-SC-Black")),
-            FontChoice(name: "楷体 粗", font: named("STKaitiSC-Bold")),
-            FontChoice(name: "手写体", font: named("HanziPenSC-W5")),
-            FontChoice(name: "苹方 常规", font: named("PingFangSC-Regular")),
+            FontChoice(name: L("思源黑体 特粗"), font: notoBlack),
+            FontChoice(name: L("苹方 粗体"), font: named("PingFangSC-Semibold")),
+            FontChoice(name: L("得意黑"), font: named("SmileySans-Oblique")),
+            FontChoice(name: L("站酷快乐体"), font: named("ZCOOLKuaiLe-Regular")),
+            FontChoice(name: L("庆科黄油体"), font: named("ZCOOLQingKeHuangYou-Regular")),
+            FontChoice(name: L("马善政毛笔"), font: named("MaShanZheng-Regular")),
+            FontChoice(name: L("宋体 特粗"), font: named("STSongti-SC-Black")),
+            FontChoice(name: L("楷体 粗"), font: named("STKaitiSC-Bold")),
+            FontChoice(name: L("手写体"), font: named("HanziPenSC-W5")),
+            FontChoice(name: L("苹方 常规"), font: named("PingFangSC-Regular")),
         ]
         return candidates.filter { $0.font(20) != nil }
     }()
@@ -97,12 +97,12 @@ enum TextStyle: Int, CaseIterable {
 
     var name: String {
         switch self {
-        case .plain: return "纯色"
-        case .whiteStroke: return "白描边"
-        case .bold: return "爆款"
-        case .label: return "标签"
-        case .highlight: return "荧光笔"
-        case .shadow: return "投影"
+        case .plain: return L("纯色")
+        case .whiteStroke: return L("白描边")
+        case .bold: return L("爆款")
+        case .label: return L("标签")
+        case .highlight: return L("荧光笔")
+        case .shadow: return L("投影")
         }
     }
 }
@@ -117,21 +117,21 @@ struct TextTheme {
 
     /// font 可以写多个候选，用 | 分隔，取第一个装了的
     var fontIndex: Int {
-        for n in font.split(separator: "|") { if let i = Fonts.all.firstIndex(where: { $0.name == n }) { return i } }
+        for n in font.split(separator: "|") { if let i = Fonts.all.firstIndex(where: { $0.name == L(String(n)) }) { return i } }
         return 0
     }
 
     static let all: [TextTheme] = [
-        TextTheme(name: "爆款标题", font: "思源黑体 特粗", style: .bold, color: 1, size: 2),
-        TextTheme(name: "小红书", font: "得意黑", style: .whiteStroke, color: 0, size: 2),
-        TextTheme(name: "抖音字幕", font: "思源黑体 特粗", style: .bold, color: 6, size: 1),
-        TextTheme(name: "科技蓝标签", font: "苹方 粗体", style: .label, color: 3, size: 1),
-        TextTheme(name: "重点标记", font: "苹方 粗体", style: .highlight, color: 1, size: 1),
-        TextTheme(name: "可爱手账", font: "站酷快乐体", style: .whiteStroke, color: 5, size: 2),
-        TextTheme(name: "国风书法", font: "马善政毛笔", style: .shadow, color: 7, size: 3),
-        TextTheme(name: "简洁说明", font: "苹方 常规", style: .plain, color: 0, size: 0),
-        TextTheme(name: "手写笔记", font: "手写体|站酷快乐体", style: .plain, color: 7, size: 1),
-        TextTheme(name: "白板正文", font: "苹方 常规", style: .plain, color: 7, size: 1),
+        TextTheme(name: L("爆款标题"), font: "思源黑体 特粗", style: .bold, color: 1, size: 2),
+        TextTheme(name: L("小红书"), font: "得意黑", style: .whiteStroke, color: 0, size: 2),
+        TextTheme(name: L("抖音字幕"), font: "思源黑体 特粗", style: .bold, color: 6, size: 1),
+        TextTheme(name: L("科技蓝标签"), font: "苹方 粗体", style: .label, color: 3, size: 1),
+        TextTheme(name: L("重点标记"), font: "苹方 粗体", style: .highlight, color: 1, size: 1),
+        TextTheme(name: L("可爱手账"), font: "站酷快乐体", style: .whiteStroke, color: 5, size: 2),
+        TextTheme(name: L("国风书法"), font: "马善政毛笔", style: .shadow, color: 7, size: 3),
+        TextTheme(name: L("简洁说明"), font: "苹方 常规", style: .plain, color: 0, size: 0),
+        TextTheme(name: L("手写笔记"), font: "手写体|站酷快乐体", style: .plain, color: 7, size: 1),
+        TextTheme(name: L("白板正文"), font: "苹方 常规", style: .plain, color: 7, size: 1),
     ]
 
     /// 当前设置正好是哪个主题（手动改过就返回 nil，显示「自定义」）
@@ -618,12 +618,12 @@ final class Annotation {
 
 enum NumberStyle: Int, CaseIterable {
     case solid = 0, outline, square, pin, glow
-    var name: String { ["实心", "描边", "方块", "定位针", "光晕"][rawValue] }
+    var name: String { [L("实心"), L("描边"), L("方块"), L("定位针"), L("光晕")][rawValue] }
 }
 
 enum ArrowHead: Int, CaseIterable {
     case solid = 0, open, triangle, dot, double, none
-    var name: String { ["粗箭头", "开口", "三角", "圆点", "双向", "直线"][rawValue] }
+    var name: String { [L("粗箭头"), L("开口"), L("三角"), L("圆点"), L("双向"), L("直线")][rawValue] }
 }
 
 enum ArrowHeads {

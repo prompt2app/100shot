@@ -5,7 +5,7 @@ import Vision
 final class OCRWindow: NSWindow, NSWindowDelegate {
     private static var open: [OCRWindow] = []
     private let textView = NSTextView()
-    private let status = NSTextField(labelWithString: "识别中…")
+    private let status = NSTextField(labelWithString: L("识别中…"))
 
     static func recognize(_ img: CGImage) {
         let w = OCRWindow(img)
@@ -17,7 +17,7 @@ final class OCRWindow: NSWindow, NSWindowDelegate {
 
     private init(_ img: CGImage) {
         super.init(contentRect: NSRect(x: 0, y: 0, width: 760, height: 460), styleMask: [.titled, .closable, .resizable, .miniaturizable], backing: .buffered, defer: false)
-        title = "识别文字"
+        title = L("识别文字")
         isReleasedWhenClosed = false
         delegate = self
         center()
@@ -44,7 +44,7 @@ final class OCRWindow: NSWindow, NSWindowDelegate {
         scroll.documentView = textView
         root.addSubview(scroll)
 
-        let copy = NSButton(title: "复制全部", target: self, action: #selector(copyAll))
+        let copy = NSButton(title: L("复制全部"), target: self, action: #selector(copyAll))
         copy.bezelStyle = .rounded
         copy.keyEquivalent = "\r"
         copy.sizeToFit()
@@ -52,7 +52,7 @@ final class OCRWindow: NSWindow, NSWindowDelegate {
         copy.autoresizingMask = [.minXMargin]
         root.addSubview(copy)
 
-        let merge = NSButton(title: "合并成一段", target: self, action: #selector(mergeLines))
+        let merge = NSButton(title: L("合并成一段"), target: self, action: #selector(mergeLines))
         merge.bezelStyle = .rounded
         merge.sizeToFit()
         merge.frame.origin = NSPoint(x: copy.frame.minX - merge.frame.width - 6, y: 10)
@@ -71,16 +71,16 @@ final class OCRWindow: NSWindow, NSWindowDelegate {
             DispatchQueue.main.async {
                 guard let self else { return }
                 if let err {
-                    self.status.stringValue = "识别失败：\(err.localizedDescription)"
+                    self.status.stringValue = LF("识别失败：%@", err.localizedDescription)
                     return
                 }
                 let text = lines.joined(separator: "\n")
                 self.textView.string = text
                 if text.isEmpty {
-                    self.status.stringValue = "没有识别到文字"
+                    self.status.stringValue = L("没有识别到文字")
                 } else {
                     Output.copyText(text)
-                    self.status.stringValue = "共 \(lines.count) 行，已自动复制"
+                    self.status.stringValue = LF("共 %@ 行，已自动复制", "\(lines.count)")
                 }
             }
         }
@@ -94,7 +94,7 @@ final class OCRWindow: NSWindow, NSWindowDelegate {
 
     @objc private func copyAll() {
         Output.copyText(textView.string)
-        Toast.show("已复制文字")
+        Toast.show(L("已复制文字"))
     }
 
     @objc private func mergeLines() {

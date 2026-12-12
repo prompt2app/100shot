@@ -1,0 +1,94 @@
+# AI 美化 / AI 图层编辑（Sources/AI.swift, AILayers.swift）
+阿里云百炼（通义千问图像）	Alibaba Bailian (Qwen Image)	アリババクラウド百煉（Qwen Image）
+豆包（火山方舟 Seedream）	Doubao (Volcano Ark Seedream)	Doubao（Volcano Ark Seedream）
+OpenAI 兼容（gpt-image / 中转站）	OpenAI-compatible (gpt-image / relay)	OpenAI互換（gpt-image / 中継サービス）
+AIza…（在 Google AI Studio 申请）	AIza… (get one in Google AI Studio)	AIza…（Google AI Studioで取得）
+sk-…（在阿里云百炼控制台申请）	sk-… (get one in the Alibaba Bailian console)	sk-…（アリババクラウド百煉コンソールで取得）
+在火山方舟控制台「API Key 管理」申请	Get one under "API Key Management" in the Volcano Ark console	Volcano Arkコンソールの「APIキー管理」で取得
+sk-…（OpenAI 或中转站的 Key）	sk-… (key from OpenAI or your relay)	sk-…（OpenAIまたは中継サービスのキー）
+请先填写 API Key	Enter your API key first.	先にAPIキーを入力してください
+模型没有返回图片	The model returned no image.	モデルから画像が返されませんでした
+模型没有返回图片：%@	The model returned no image: %@	モデルから画像が返されませんでした：%@
+设计元素拆分目前需要在 AI 设置中选用 Gemini	Splitting by design elements currently requires Gemini in the AI settings.	デザイン要素での分割には、AI設定でGeminiを選択する必要があります
+Gemini 没有返回可用的元素位置，可改用按前景拆分	Gemini returned no usable element positions. Try splitting by foreground instead.	Geminiから使える要素位置が返されませんでした。前景で分割をお試しください
+接口地址不正确	The endpoint URL is invalid.	エンドポイントURLが正しくありません
+返回的图片地址不正确	The returned image URL is invalid.	返された画像のURLが正しくありません
+接口返回 %@：%@	The API returned %@: %@	APIが %@ を返しました：%@
+接口返回的内容看不懂：%@	Could not understand the API response: %@	APIの応答を解釈できません：%@
+截图里的所有文字、数字和界面内容必须原样保留，一个字都不能改、不能增删、不能模糊变形。	Keep all text, numbers and UI content in the screenshot exactly as is: do not change, add, remove, blur or distort a single character.	スクリーンショット内の文字、数字、UIの内容はすべてそのまま保持し、一文字も変更・追加・削除・ぼかし・変形しないでください。
+精美背景	Nice Background	きれいな背景
+做成封面	Make a Cover	カバーにする
+更清晰	Sharper	よりくっきり
+设备展示	Device Mockup	デバイス表示
+放在柔和高级的渐变背景上，截图加圆角和柔和阴影，四周留出均匀边距，适合发朋友圈、公众号、小红书。	Place the screenshot on a soft, premium gradient background with rounded corners and a gentle shadow, with even margins all around. Suitable for social media posts.	柔らかく上質なグラデーション背景に配置し、スクリーンショットに角丸と柔らかい影を付け、四方に均等な余白を取ってください。SNS投稿向けです。
+以截图为主体做一张吸引眼球的自媒体封面：醒目的背景、适度的装饰，截图放大作为画面焦点，风格现代有质感。	Make an eye-catching cover image with the screenshot as the subject: a bold background, tasteful decoration, and the screenshot enlarged as the focal point, in a modern, polished style.	スクリーンショットを主役に、目を引くカバー画像を作ってください。印象的な背景と適度な装飾、拡大したスクリーンショットを中心に、モダンで質感のあるスタイルにします。
+处理得更清晰锐利、色彩更干净通透，去掉噪点、模糊和压缩痕迹，布局保持不变。	Make it sharper and crisper with cleaner, more vivid colors. Remove noise, blur and compression artifacts, and keep the layout unchanged.	より鮮明でシャープにし、色をすっきり澄んだ印象にしてください。ノイズ、ぼけ、圧縮の痕跡を除去し、レイアウトは変えないでください。
+放进一台精致的笔记本电脑或手机屏幕里（按截图比例选设备），做成产品展示图，背景简洁有氛围感。	Put it on the screen of a refined laptop or phone (choose the device by the screenshot's proportions) as a product showcase image, with a clean, atmospheric background.	洗練されたノートパソコンまたはスマートフォンの画面に表示してください（スクリーンショットの比率に合わせてデバイスを選択）。シンプルで雰囲気のある背景の製品イメージにします。
+保留原照片的户型、门窗位置、房间比例和拍摄视角，将毛坯房改成写实的装修效果照片。不要加文字、水印或拼图。	Keep the original photo's layout, door and window positions, room proportions and camera angle, and turn the unfinished room into a realistic photo of the renovated interior. Do not add text, watermarks or collages.	元の写真の間取り、ドアや窓の位置、部屋の比率、撮影アングルを保ち、内装未施工の部屋をリアルな内装完成イメージ写真に変えてください。文字、透かし、コラージュは入れないでください。
+现代简约	Modern Minimalist	モダンシンプル
+原木自然	Natural Wood	ナチュラルウッド
+奶油风	Cream Style	クリームスタイル
+轻法式	Light French	ライトフレンチ
+%@ 装修风格：%@。只输出一张完整照片。	%@ Renovation style: %@. Output a single complete photo only.	%@ 内装スタイル：%@。完全な写真を1枚だけ出力してください。
+方案 %@	Option %@	案 %@
+AI 正在处理…	AI is working…	AIが処理中…
+AI 美化	AI Enhance	AI加工
+语音说需求	Dictate your request	音声で依頼
+开始美化	Enhance	加工開始
+装修风格	Interior Style	内装スタイル
+%@ 张	%@	%@枚
+生成张数	Number of images	生成枚数
+每张单独生成，按所选接口计费	Each image is generated separately and billed by the selected API.	1枚ずつ生成され、選択したAPIの料金が発生します
+接口设置	API Settings	API設定
+原图	Original	元画像
+效果	Result	結果
+生成结果	Results	生成結果
+贴到屏幕	Pin	画面に固定
+保存	Save	保存
+复制	Copy	コピー
+拆图层	Split Layers	レイヤー分割
+按住 ⌥ 点击：另存为	Option-click: Save As	⌥を押しながらクリック：別名で保存
+拆分当前预览的图片：本机识别前景，再调用当前 AI 接口补全背景（可能计费）	Split the previewed image: the foreground is detected on this Mac, then the current AI API fills in the background (may incur charges).	プレビュー中の画像を分割：前景はこのMacで認識し、背景は現在のAI APIで補完します（料金が発生する場合があります）
+接口设置（用你自己的 Key，只存在本机）	API settings (use your own key; stored only on this Mac)	API設定（ご自身のキーを使用。このMacにのみ保存されます）
+接口	API	API
+接口地址	Endpoint URL	エンドポイントURL
+模型	Model	モデル
+完成	Done	完了
+先填写接口设置	Fill in the API settings first	先にAPI設定を入力してください
+选一个效果，或者直接写要求，一般 10～30 秒	Pick an effect or write your own request. Usually takes 10-30 seconds.	効果を選ぶか、依頼を直接入力してください。通常10～30秒かかります
+请先写要求	Write a request first	先に依頼内容を入力してください
+处理中…	Working…	処理中…
+再来一次	Try Again	もう一度
+生成 %@ 张	Generating %@	%@枚を生成
+正在生成第 %@ / %@ 张…	Generating image %@ of %@…	%@ / %@ 枚目を生成中…
+返回的图片无法读取	The returned image could not be read.	返された画像を読み込めません
+已生成 %@ 张	Generated %@	%@枚を生成しました
+已生成 %@/%@ 张，后续生成失败	Generated %@ of %@; the rest failed	%@/%@枚を生成しました。残りは失敗しました
+已复制	Copied	コピーしました
+已保存：%@	Saved: %@	保存しました：%@
+无法读取要拆分的图片	Could not read the image to split.	分割する画像を読み込めません
+没有识别到可移动的前景主体，试试主体轮廓更清晰的图片	No movable foreground subject was found. Try an image with a clearer subject outline.	移動できる前景の被写体が見つかりませんでした。輪郭がはっきりした画像をお試しください
+无法创建前景图层	Could not create the foreground layer.	前景レイヤーを作成できません
+没有提取到可移动的设计元素，可改用按前景拆分	No movable design elements were extracted. Try splitting by foreground instead.	移動できるデザイン要素を抽出できませんでした。前景で分割をお試しください
+无法准备背景补全图片	Could not prepare the image for background fill.	背景補完用の画像を準備できません
+无法读取 AI 返回的背景图片	Could not read the background image returned by the AI.	AIが返した背景画像を読み込めません
+AI 返回的背景比例和原图差异太大，换一个支持原图比例的模型再试	The background returned by the AI has a very different aspect ratio from the original. Try a model that supports the original ratio.	AIが返した背景の比率が元画像と大きく異なります。元画像の比率に対応したモデルでお試しください
+无法合成补全的背景	Could not composite the filled background.	補完した背景を合成できません
+无法读取图片	Could not read the image.	画像を読み込めません
+图层画布	Layer canvas	レイヤーキャンバス
+正在识别前景…	Detecting foreground…	前景を認識中…
+选择拆分方式	Choose a Split Method	分割方法を選択
+前景拆分适合人物和物体。设计元素拆分适合海报，可尝试拆出标题、图标和装饰。两种方式都使用 AI 补全背景；设计元素模式还会调用 Gemini 定位。	Foreground split suits people and objects. Design-element split suits posters and tries to separate titles, icons and decorations. Both use AI to fill in the background; design-element mode also uses Gemini to locate elements.	前景分割は人物や物体向きです。デザイン要素分割はポスター向きで、タイトル、アイコン、装飾を分けて抽出します。どちらもAIで背景を補完し、デザイン要素モードではGeminiで位置も特定します。
+按前景拆分	Split by Foreground	前景で分割
+按设计元素拆分	Split by Design Elements	デザイン要素で分割
+取消	Cancel	キャンセル
+正在用 Gemini 定位设计元素…	Locating design elements with Gemini…	Geminiでデザイン要素を特定中…
+正在用所选 AI 接口补全背景…	Filling in the background with the selected AI API…	選択したAI APIで背景を補完中…
+AI 图层编辑	AI Layer Editor	AIレイヤー編集
+图层（%@）	Layers (%@)	レイヤー（%@）
+%@ 个可移动图层 · 1 个背景	%@ movable layers · 1 background	移動可能レイヤー %@ 個 · 背景 1 個
+前景 %@	Foreground %@	前景 %@
+背景（固定）	Background (fixed)	背景（固定）
+复位当前层	Reset Layer	レイヤーをリセット
+点击图片或右侧列表选择前景，再拖动	Click the image or the list on the right to pick a foreground layer, then drag	画像または右のリストで前景を選んでドラッグします
+保存合成图…	Save Composite…	合成画像を保存…

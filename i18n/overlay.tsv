@@ -1,0 +1,77 @@
+# overlay group
+已复制	Copied	コピーしました
+已保存：%@	Saved: %@	保存しました：%@
+复制	Copy	コピー
+保存	Save	保存
+识别文字	Recognize Text	文字を認識
+AI 美化	AI Beautify	AI で装飾
+原始大小	Actual Size	実際のサイズ
+关闭	Close	閉じる
+需要「屏幕录制」权限	Screen Recording Permission Required	「画面収録」の許可が必要です
+100shot（百截）需要屏幕录制权限才能截图。\n请在「系统设置 → 隐私与安全性 → 屏幕与系统录音」里打开「100shot」，然后重新截图（有时需要重启100shot）。	100shot needs Screen Recording permission to take screenshots.\nTurn on "100shot" in System Settings → Privacy & Security → Screen & System Audio Recording, then try again (you may need to restart 100shot).	100shot がスクリーンショットを撮るには画面収録の許可が必要です。\n「システム設定 → プライバシーとセキュリティ → 画面とシステムオーディオの録音」で「100shot」をオンにして、もう一度撮影してください（100shot の再起動が必要な場合があります）。
+打开系统设置	Open System Settings	システム設定を開く
+稍后	Later	あとで
+保存失败：%@	Save failed: %@	保存に失敗しました：%@
+截图失败：%@	Screenshot failed: %@	スクリーンショットに失敗しました：%@
+阴影	Shadow	影
+形状（矩形 / 椭圆 / 菱形）	Shape (Rectangle / Ellipse / Diamond)	図形（四角形 / 楕円 / ひし形）
+箭头 / 直线	Arrow / Line	矢印 / 直線
+画笔	Pen	ペン
+文字	Text	テキスト
+马赛克	Mosaic	モザイク
+序号	Number	番号
+橡皮擦：拖过去就擦掉	Eraser: drag over to erase	消しゴム：なぞって消去
+贴到屏幕	Pin to Screen	画面に貼り付け
+识别文字（OCR）	Recognize Text (OCR)	文字認識（OCR）
+截图翻译（系统自带翻译，离线免费）	Translate Screenshot (built-in, offline, free)	スクリーンショット翻訳（システム翻訳、オフライン・無料）
+AI 美化：说出需求，AI 帮你美化	AI Beautify: describe what you want	AI で装飾：希望を伝えるだけ
+更多：长截图、录屏、带壳截图	More: Scrolling Capture, Recording, Device Frame	その他：スクロール撮影、録画、デバイスフレーム
+撤销 ⌘Z	Undo ⌘Z	取り消す ⌘Z
+重做 ⇧⌘Z	Redo ⇧⌘Z	やり直す ⇧⌘Z
+保存 ⌘S（按住 ⌥ 另存为）	Save ⌘S (hold ⌥ for Save As)	保存 ⌘S（⌥ を押しながら別名で保存）
+取消 Esc	Cancel Esc	キャンセル Esc
+完成并复制 ⏎	Done and Copy ⏎	完了してコピー ⏎
+圆角	Corners	角丸
+自定义	Custom	カスタム
+文字主题	Text Theme	文字テーマ
+主题	Theme	テーマ
+样式	Style	スタイル
+按住拖过要擦的标注，⌘Z 可恢复	Drag over annotations to erase; ⌘Z to restore	消したい注釈をなぞります。⌘Z で元に戻せます
+矩形	Rectangle	四角形
+椭圆	Ellipse	楕円
+菱形	Diamond	ひし形
+填充	Fill	塗り
+无	None	なし
+淡色	Light	淡色
+实心	Solid	ベタ
+跟边框同色、调淡	Border color, lightened	枠と同じ色を薄く
+跟边框同色	Same as border	枠と同じ色
+透明度	Opacity	不透明度
+透明	Opacity	不透明度
+手绘	Sketch	手描き
+手绘风格：线条像手画的（类似 Excalidraw）	Sketch style: lines look hand-drawn (like Excalidraw)	手描き風：線が手書きのようになります（Excalidraw 風）
+带文字	With Text	テキスト付き
+放下序号后直接在旁边打字说明	Type a note right next to the number after placing it	番号を置いたあと、そのまま横に説明を入力できます
+画板：随手画，回车复制，Esc 退出	Whiteboard: draw freely, Return to copy, Esc to exit	ボード：自由に描き、Return でコピー、Esc で終了
+随手画，回车复制，Esc 退出	Draw freely, Return to copy, Esc to exit	自由に描き、Return でコピー、Esc で終了
+长截图	Scrolling Capture	スクロール撮影
+录屏	Screen Recording	画面収録
+带壳截图	Device Frame Shot	デバイスフレーム付き撮影
+已复制，并保存到 %@	Copied and saved to %@	コピーして %@ に保存しました
+已复制到剪贴板	Copied to clipboard	クリップボードにコピーしました
+已保存，用「%@」打开	Saved, opened with "%@"	保存して「%@」で開きました
+已选 %@ 个窗口	%@ windows selected	%@ 個のウインドウを選択中
+ + 桌面壁纸做底	 + desktop wallpaper	 + 壁紙を背景に
+  ·  Shift+点击继续选	  ·  Shift-click to add more	  ·  Shift+クリックで追加選択
+完成	Done	完了
+带壳	Frame	フレーム
+贴图	Pin	貼り付け
+取消	Cancel	キャンセル
+已复制 %@ 个窗口	Copied %@ windows	%@ 個のウインドウをコピーしました
+说说想怎么美化，回车交给 AI（不填就加精美背景）	Say how to beautify it, press Return to send to AI (blank adds a nice background)	どう装飾したいか入力して Return で AI に送信（空欄なら背景を追加）
+语音输入（系统听写）	Voice Input (Dictation)	音声入力（ディクテーション）
+交给 AI	Send to AI	AI に送信
+拆分图层	Split Layers	レイヤーを分割
+把当前截图拆成可拖动的前景，使用所选 AI 接口补全背景（可能计费）	Split this screenshot into movable foreground pieces and fill in the background with the selected AI service (may incur charges)	このスクリーンショットをドラッグできる前景に分割し、選択した AI サービスで背景を補完します（料金が発生する場合があります）
+悬停高亮窗口 · 单击锁定 · 拖动框选 · Shift+点击多选 · C 复制颜色 · 双击⌥ 保存并打开 · Esc 退出	Hover to highlight a window · Click to lock · Drag to select · Shift-click for multiple · C copies color · Double-tap ⌥ to save and open · Esc to exit	ホバーでウインドウを強調 · クリックで固定 · ドラッグで範囲選択 · Shift+クリックで複数選択 · C で色をコピー · ⌥ ダブルタップで保存して開く · Esc で終了
+已复制颜色 %@（%@）	Copied color %@ (%@)	色 %@（%@）をコピーしました

@@ -53,8 +53,8 @@ final class PinWindow: NSPanel, NSWindowDelegate {
     }
     var currentZoom: CGFloat { zoom }
 
-    @objc func copyImage() { Output.copy(image, scale: scale); Toast.show("已复制") }
-    @objc func saveImage() { if let u = Output.save(image) { Toast.show("已保存：\(u.lastPathComponent)") } }
+    @objc func copyImage() { Output.copy(image, scale: scale); Toast.show(L("已复制")) }
+    @objc func saveImage() { if let u = Output.save(image) { Toast.show(LF("已保存：%@", u.lastPathComponent)) } }
     @objc func ocrImage() { OCRWindow.recognize(image) }
     @objc func aiImage() { AIWindow.open(image, scale: scale) }
     @objc func resetZoom() { setZoom(1, around: NSPoint(x: frame.midX, y: frame.midY)) }
@@ -126,13 +126,13 @@ private final class PinView: NSView {
     override func menu(for event: NSEvent) -> NSMenu? {
         guard let owner else { return nil }
         let m = NSMenu()
-        m.addItem(withTitle: "复制", action: #selector(PinWindow.copyImage), keyEquivalent: "").target = owner
-        m.addItem(withTitle: "保存", action: #selector(PinWindow.saveImage), keyEquivalent: "").target = owner
-        m.addItem(withTitle: "识别文字", action: #selector(PinWindow.ocrImage), keyEquivalent: "").target = owner
-        m.addItem(withTitle: "AI 美化", action: #selector(PinWindow.aiImage), keyEquivalent: "").target = owner
-        m.addItem(withTitle: "原始大小", action: #selector(PinWindow.resetZoom), keyEquivalent: "").target = owner
+        m.addItem(withTitle: L("复制"), action: #selector(PinWindow.copyImage), keyEquivalent: "").target = owner
+        m.addItem(withTitle: L("保存"), action: #selector(PinWindow.saveImage), keyEquivalent: "").target = owner
+        m.addItem(withTitle: L("识别文字"), action: #selector(PinWindow.ocrImage), keyEquivalent: "").target = owner
+        m.addItem(withTitle: L("AI 美化"), action: #selector(PinWindow.aiImage), keyEquivalent: "").target = owner
+        m.addItem(withTitle: L("原始大小"), action: #selector(PinWindow.resetZoom), keyEquivalent: "").target = owner
         m.addItem(.separator())
-        m.addItem(withTitle: "关闭", action: #selector(PinWindow.closePin), keyEquivalent: "").target = owner
+        m.addItem(withTitle: L("关闭"), action: #selector(PinWindow.closePin), keyEquivalent: "").target = owner
         return m
     }
 }

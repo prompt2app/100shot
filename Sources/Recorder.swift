@@ -60,7 +60,7 @@ final class ScreenRecorder: NSObject, SCStreamOutput, SCStreamDelegate {
         wantAudio = Prefs.recordSystemAudio
         if #available(macOS 15.0, *), Prefs.recordMic {
             wantMic = await AVCaptureDevice.requestAccess(for: .audio)
-            if !wantMic { Toast.show("没有麦克风权限，这次只录画面和电脑声音", seconds: 2.5) }
+            if !wantMic { Toast.show(L("没有麦克风权限，这次只录画面和电脑声音"), seconds: 2.5) }
         }
         showFrame()
         showPanel()
@@ -69,7 +69,7 @@ final class ScreenRecorder: NSObject, SCStreamOutput, SCStreamDelegate {
             // 和长截图一样：先把自己的窗口都显示出来，再建过滤器排除 100shot；点击光圈窗口要录进去，单独放行
             let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: false)
             let id = Capturer.displayID(of: screen)
-            guard let display = content.displays.first(where: { $0.displayID == id }) else { throw NSError(domain: "100shot", code: 1, userInfo: [NSLocalizedDescriptionKey: "找不到屏幕"]) }
+            guard let display = content.displays.first(where: { $0.displayID == id }) else { throw NSError(domain: "100shot", code: 1, userInfo: [NSLocalizedDescriptionKey: L("找不到屏幕")]) }
             let mine = content.applications.filter { $0.processID == getpid() }
             let keep = content.windows.filter { $0.windowID == CGWindowID(clickWindow?.windowNumber ?? -1) }
             let filter = SCContentFilter(display: display, excludingApplications: mine, exceptingWindows: keep)
@@ -106,7 +106,7 @@ final class ScreenRecorder: NSObject, SCStreamOutput, SCStreamDelegate {
             timer = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] _ in self?.tick() }
             PerfMonitor.log("开始录屏 \(pxW)x\(pxH) 声音:\(wantAudio) 麦克风:\(wantMic)")
         } catch {
-            Toast.show("录屏启动失败：\(error.localizedDescription)", seconds: 3)
+            Toast.show(LF("录屏启动失败：%@", error.localizedDescription), seconds: 3)
             teardownUI()
             ScreenRecorder.current = nil
         }
@@ -181,7 +181,7 @@ final class ScreenRecorder: NSObject, SCStreamOutput, SCStreamDelegate {
             return true
         } catch {
             PerfMonitor.log("录屏写文件失败：\(error)")
-            DispatchQueue.main.async { Toast.show("录屏失败：\(error.localizedDescription)", seconds: 3); self.stop() }
+            DispatchQueue.main.async { Toast.show(LF("录屏失败：%@", error.localizedDescription), seconds: 3); self.stop() }
             stopping = true
             return false
         }
@@ -210,7 +210,7 @@ final class ScreenRecorder: NSObject, SCStreamOutput, SCStreamDelegate {
     private func finishFile() {
         stopping = true
         guard let w = writer, started else {
-            DispatchQueue.main.async { ScreenRecorder.current = nil; Toast.show("没有录到画面") }
+            DispatchQueue.main.async { ScreenRecorder.current = nil; Toast.show(L("没有录到画面")) }
             return
         }
         // 最后一帧补到停止那一刻，不然画面不动的结尾会被截掉
@@ -230,7 +230,7 @@ final class ScreenRecorder: NSObject, SCStreamOutput, SCStreamDelegate {
                 if w.status == .completed {
                     RecordResultWindow.open(url, mixAudio: twoTracks)
                 } else {
-                    Toast.show("录屏保存失败：\(w.error?.localizedDescription ?? "")", seconds: 3)
+                    Toast.show(LF("录屏保存失败：%@", w.error?.localizedDescription ?? ""), seconds: 3)
                 }
             }
         }
@@ -293,14 +293,14 @@ final class ScreenRecorder: NSObject, SCStreamOutput, SCStreamDelegate {
         t.frame = NSRect(x: 30, y: 9, width: 56, height: 18)
         bg.addSubview(t)
         timeLabel = t
-        let stopBtn = NSButton(title: "停止", target: self, action: #selector(stopClicked))
+        let stopBtn = NSButton(title: L("停止"), target: self, action: #selector(stopClicked))
         stopBtn.isBordered = false
         stopBtn.wantsLayer = true
         stopBtn.layer?.backgroundColor = NSColor(srgbRed: 1, green: 0.27, blue: 0.23, alpha: 1).cgColor
         stopBtn.layer?.cornerRadius = 12
-        stopBtn.attributedTitle = NSAttributedString(string: "■ 停止", attributes: [.foregroundColor: NSColor.white, .font: NSFont.systemFont(ofSize: 12, weight: .semibold)])
+        stopBtn.attributedTitle = NSAttributedString(string: "■ " + L("停止"), attributes: [.foregroundColor: NSColor.white, .font: NSFont.systemFont(ofSize: 12, weight: .semibold)])
         stopBtn.frame = NSRect(x: 92, y: 6, width: 70, height: 24)
-        stopBtn.toolTip = "停止录屏（再按一次录屏快捷键也行）"
+        stopBtn.toolTip = L("停止录屏（再按一次录屏快捷键也行）")
         bg.addSubview(stopBtn)
         p.contentView = bg
         p.orderFrontRegardless()
@@ -399,7 +399,7 @@ final class RecordResultWindow: NSWindow, NSWindowDelegate {
         self.url = url
         let W: CGFloat = 860, H: CGFloat = 560
         super.init(contentRect: NSRect(x: 0, y: 0, width: W, height: H), styleMask: [.titled, .closable, .resizable, .miniaturizable], backing: .buffered, defer: false)
-        title = "录屏"
+        title = L("录屏")
         isReleasedWhenClosed = false
         delegate = self
         minSize = NSSize(width: 560, height: 360)
@@ -419,7 +419,7 @@ final class RecordResultWindow: NSWindow, NSWindowDelegate {
         root.addSubview(info)
 
         var x = W - 12
-        for (t, sel, key) in [("保存", #selector(save), "s"), ("复制", #selector(copyFile), "c"), ("导出 GIF", #selector(exportGIF), ""), ("剪辑", #selector(trim), "")].map({ ($0.0, $0.1, $0.2) }) {
+        for (t, sel, key) in [(L("保存"), #selector(save), "s"), (L("复制"), #selector(copyFile), "c"), (L("导出 GIF"), #selector(exportGIF), ""), (L("剪辑"), #selector(trim), "")].map({ ($0.0, $0.1, $0.2) }) {
             let b = NSButton(title: t, target: self, action: sel)
             b.bezelStyle = .rounded
             if !key.isEmpty { b.keyEquivalent = key; b.keyEquivalentModifierMask = .command }
@@ -432,8 +432,8 @@ final class RecordResultWindow: NSWindow, NSWindowDelegate {
             root.addSubview(b)
             buttons.append(b)
         }
-        buttons.first?.toolTip = "保存到截图文件夹（按住 ⌥ 另存为）"
-        buttons[1].toolTip = "复制视频文件，可以直接粘贴到微信、访达"
+        buttons.first?.toolTip = L("保存到截图文件夹（按住 ⌥ 另存为）")
+        buttons[1].toolTip = L("复制视频文件，可以直接粘贴到微信、访达")
         contentView = root
     }
 
@@ -444,7 +444,7 @@ final class RecordResultWindow: NSWindow, NSWindowDelegate {
 
     /// 电脑声音和麦克风是两条音轨，合成一条（不然很多播放器只放第一条）
     private func mixDown() {
-        setBusy(true, "正在合成声音…")
+        setBusy(true, L("正在合成声音…"))
         let src = url
         let out = src.deletingLastPathComponent().appendingPathComponent(UUID().uuidString + ".mp4")
         Task { @MainActor in
@@ -475,8 +475,8 @@ final class RecordResultWindow: NSWindow, NSWindowDelegate {
             let d = (try? await asset.load(.duration)).map(CMTimeGetSeconds) ?? 0
             let size = (try? FileManager.default.attributesOfItem(atPath: url.path)[.size] as? Int) ?? 0
             let s = Int(d.rounded())
-            var t = String(format: "时长 %d:%02d，%.1f MB", s / 60, s % 60, Double(size) / 1_000_000)
-            if let saved = savedURL { t += "，已保存到 \(saved.deletingLastPathComponent().lastPathComponent)" }
+            var t = String(format: L("时长 %d:%02d，%.1f MB"), s / 60, s % 60, Double(size) / 1_000_000)
+            if let saved = savedURL { t += LF("，已保存到 %@", saved.deletingLastPathComponent().lastPathComponent) }
             info.stringValue = t
         }
     }
@@ -494,7 +494,7 @@ final class RecordResultWindow: NSWindow, NSWindowDelegate {
     }
 
     private func applyTrim(_ range: CMTimeRange) {
-        setBusy(true, "正在剪辑…")
+        setBusy(true, L("正在剪辑…"))
         let src = url
         let out = src.deletingLastPathComponent().appendingPathComponent(UUID().uuidString + ".mp4")
         Task { @MainActor in
@@ -513,9 +513,9 @@ final class RecordResultWindow: NSWindow, NSWindowDelegate {
                     try? FileManager.default.removeItem(at: saved)
                     try? FileManager.default.copyItem(at: src, to: saved)
                 }
-                Toast.show("已剪好")
+                Toast.show(L("已剪好"))
             } else {
-                Toast.show("剪辑失败：\(ex.error?.localizedDescription ?? "")", seconds: 3)
+                Toast.show(LF("剪辑失败：%@", ex.error?.localizedDescription ?? ""), seconds: 3)
             }
             setBusy(false)
             playerView.player = AVPlayer(url: src)
@@ -539,8 +539,8 @@ final class RecordResultWindow: NSWindow, NSWindowDelegate {
             panel.directoryURL = Prefs.saveDir
             guard panel.runModal() == .OK, let dest = panel.url else { return }
             try? FileManager.default.removeItem(at: dest)
-            do { try FileManager.default.copyItem(at: url, to: dest); savedURL = dest; Toast.show("已保存") }
-            catch { Toast.show("保存失败：\(error.localizedDescription)", seconds: 3) }
+            do { try FileManager.default.copyItem(at: url, to: dest); savedURL = dest; Toast.show(L("已保存")) }
+            catch { Toast.show(LF("保存失败：%@", error.localizedDescription), seconds: 3) }
             refreshInfo()
             return
         }
@@ -552,9 +552,9 @@ final class RecordResultWindow: NSWindow, NSWindowDelegate {
         do {
             try FileManager.default.copyItem(at: url, to: dest)
             savedURL = dest
-            buttons.first?.toolTip = "已保存，再点一次在访达中显示"
-            Toast.show("已保存到截图文件夹")
-        } catch { Toast.show("保存失败：\(error.localizedDescription)", seconds: 3) }
+            buttons.first?.toolTip = L("已保存，再点一次在访达中显示")
+            Toast.show(L("已保存到截图文件夹"))
+        } catch { Toast.show(LF("保存失败：%@", error.localizedDescription), seconds: 3) }
         refreshInfo()
     }
 
@@ -562,24 +562,24 @@ final class RecordResultWindow: NSWindow, NSWindowDelegate {
         let pb = NSPasteboard.general
         pb.clearContents()
         pb.writeObjects([(savedURL ?? url) as NSURL])
-        Toast.show("已复制视频，可以直接粘贴")
+        Toast.show(L("已复制视频，可以直接粘贴"))
     }
 
     @objc private func exportGIF() {
-        setBusy(true, "正在导出 GIF…")
+        setBusy(true, L("正在导出 GIF…"))
         let src = url
         let dest = uniqueURL(Prefs.saveDir, url.deletingPathExtension().lastPathComponent + ".gif")
         Task { @MainActor in
-            let ok = await GIFExporter.export(src, to: dest) { [weak self] p in self?.info.stringValue = "正在导出 GIF… \(Int(p * 100))%" }
+            let ok = await GIFExporter.export(src, to: dest) { [weak self] p in self?.info.stringValue = LF("正在导出 GIF… %@%%", "\(Int(p * 100))") }
             setBusy(false)
             refreshInfo()
             if ok {
                 let pb = NSPasteboard.general
                 pb.clearContents()
                 pb.writeObjects([dest as NSURL])
-                Toast.show("GIF 已保存到截图文件夹，并已复制", seconds: 2.5)
+                Toast.show(L("GIF 已保存到截图文件夹，并已复制"), seconds: 2.5)
             } else {
-                Toast.show("GIF 导出失败", seconds: 2.5)
+                Toast.show(L("GIF 导出失败"), seconds: 2.5)
             }
         }
     }

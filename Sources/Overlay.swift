@@ -34,7 +34,7 @@ final class CaptureSession {
                 session.present(shots: shots, windowRects: winRects, preselect: preselect)
             } catch {
                 current = nil
-                Toast.show("截图失败：\(error.localizedDescription)", seconds: 3)
+                Toast.show(LF("截图失败：%@", error.localizedDescription), seconds: 3)
             }
         }
     }
@@ -272,7 +272,7 @@ final class OverlayView: NSView, NSTextFieldDelegate {
     private let sizeLabel = hudLabel("0 × 0", size: 12)
     private let cornerSlider = NSSlider(value: 0, minValue: 0, maxValue: 40, target: nil, action: nil)
     private let cornerValue = hudLabel("0", size: 12)
-    private let shadowCheck = NSButton(checkboxWithTitle: "阴影", target: nil, action: nil)
+    private let shadowCheck = NSButton(checkboxWithTitle: L("阴影"), target: nil, action: nil)
 
     init(shot: ScreenShot, windowRects: [NSRect], session: CaptureSession) {
         self.shot = shot
@@ -390,13 +390,13 @@ final class OverlayView: NSView, NSTextFieldDelegate {
     private func buildToolbar() {
         // 矩形、椭圆、菱形合成一个「形状」按钮（下面选项条里切换）；直线就是箭头选「直线」样式
         let tools: [(Tool, String, String)] = [
-            (shapeTool, OverlayView.shapeSymbol(shapeTool), "形状（矩形 / 椭圆 / 菱形）"),
-            (.arrow, "arrow.up.right", "箭头 / 直线"),
-            (.pen, "pencil.and.scribble", "画笔"),
-            (.text, "textformat", "文字"),
-            (.mosaic, "checkerboard.rectangle", "马赛克"),
-            (.number, "1.circle", "序号"),
-            (.eraser, "eraser", "橡皮擦：拖过去就擦掉"),
+            (shapeTool, OverlayView.shapeSymbol(shapeTool), L("形状（矩形 / 椭圆 / 菱形）")),
+            (.arrow, "arrow.up.right", L("箭头 / 直线")),
+            (.pen, "pencil.and.scribble", L("画笔")),
+            (.text, "textformat", L("文字")),
+            (.mosaic, "checkerboard.rectangle", L("马赛克")),
+            (.number, "1.circle", L("序号")),
+            (.eraser, "eraser", L("橡皮擦：拖过去就擦掉")),
         ]
         var views: [NSView] = []
         for (t, sym, tip) in tools {
@@ -408,21 +408,21 @@ final class OverlayView: NSView, NSTextFieldDelegate {
             views.append(b)
         }
         views.append(separator())
-        let pin = IconButton(symbol: "pin", tip: "贴到屏幕", target: self, action: #selector(pinAction))
-        let ocr = IconButton(image: ToolIcons.ocr, tip: "识别文字（OCR）", target: self, action: #selector(ocrAction))
-        let trans = IconButton(symbol: "translate", tip: "截图翻译（系统自带翻译，离线免费）", target: self, action: #selector(translateAction))
-        let ai = IconButton(image: ToolIcons.ai, tip: "AI 美化：说出需求，AI 帮你美化", target: self, action: #selector(aiAction))
+        let pin = IconButton(symbol: "pin", tip: L("贴到屏幕"), target: self, action: #selector(pinAction))
+        let ocr = IconButton(image: ToolIcons.ocr, tip: L("识别文字（OCR）"), target: self, action: #selector(ocrAction))
+        let trans = IconButton(symbol: "translate", tip: L("截图翻译（系统自带翻译，离线免费）"), target: self, action: #selector(translateAction))
+        let ai = IconButton(image: ToolIcons.ai, tip: L("AI 美化：说出需求，AI 帮你美化"), target: self, action: #selector(aiAction))
         aiButton = ai
         ai.tint = NSColor(srgbRed: 1, green: 0.8, blue: 0.3, alpha: 1)
         // 不常用的收进「更多」：长截图、录屏、带壳截图
-        let more = IconButton(symbol: "ellipsis.circle", tip: "更多：长截图、录屏、带壳截图", target: self, action: #selector(moreAction(_:)))
+        let more = IconButton(symbol: "ellipsis.circle", tip: L("更多：长截图、录屏、带壳截图"), target: self, action: #selector(moreAction(_:)))
         views += [pin, trans, ocr, ai, more, separator()]
-        undoButton = IconButton(symbol: "arrow.uturn.backward", tip: "撤销 ⌘Z", target: self, action: #selector(undo))
-        redoButton = IconButton(symbol: "arrow.uturn.forward", tip: "重做 ⇧⌘Z", target: self, action: #selector(redo))
-        let save = IconButton(symbol: "square.and.arrow.down", tip: "保存 ⌘S（按住 ⌥ 另存为）", target: self, action: #selector(saveAction))
-        let cancel = IconButton(symbol: "xmark", tip: "取消 Esc", pointSize: 16, target: self, action: #selector(cancelAction))
+        undoButton = IconButton(symbol: "arrow.uturn.backward", tip: L("撤销 ⌘Z"), target: self, action: #selector(undo))
+        redoButton = IconButton(symbol: "arrow.uturn.forward", tip: L("重做 ⇧⌘Z"), target: self, action: #selector(redo))
+        let save = IconButton(symbol: "square.and.arrow.down", tip: L("保存 ⌘S（按住 ⌥ 另存为）"), target: self, action: #selector(saveAction))
+        let cancel = IconButton(symbol: "xmark", tip: L("取消 Esc"), pointSize: 16, target: self, action: #selector(cancelAction))
         cancel.tint = NSColor(srgbRed: 1, green: 0.35, blue: 0.3, alpha: 1)
-        let done = IconButton(symbol: "checkmark", tip: "完成并复制 ⏎", pointSize: 17, target: self, action: #selector(doneAction))
+        let done = IconButton(symbol: "checkmark", tip: L("完成并复制 ⏎"), pointSize: 17, target: self, action: #selector(doneAction))
         done.tint = NSColor(srgbRed: 0.25, green: 0.85, blue: 0.4, alpha: 1)
         views += [undoButton, redoButton, save, cancel, done]
         layoutRow(views, in: toolbar, height: 40)
@@ -440,11 +440,11 @@ final class OverlayView: NSView, NSTextFieldDelegate {
         shadowCheck.target = self
         shadowCheck.action = #selector(shadowChanged)
         shadowCheck.state = shadowOn ? .on : .off
-        shadowCheck.attributedTitle = NSAttributedString(string: "阴影", attributes: [.foregroundColor: NSColor(white: 0.92, alpha: 1), .font: NSFont.systemFont(ofSize: 12)])
+        shadowCheck.attributedTitle = NSAttributedString(string: L("阴影"), attributes: [.foregroundColor: NSColor(white: 0.92, alpha: 1), .font: NSFont.systemFont(ofSize: 12)])
         shadowCheck.sizeToFit()
         sizeLabel.font = .monospacedDigitSystemFont(ofSize: 12, weight: .medium)
         sizeLabel.frame.size.width = 88
-        layoutRow([sizeLabel, hudLabel("圆角"), cornerSlider, cornerValue, shadowCheck], in: topBar, height: 30, padding: 10, spacing: 6)
+        layoutRow([sizeLabel, hudLabel(L("圆角")), cornerSlider, cornerValue, shadowCheck], in: topBar, height: 30, padding: 10, spacing: 6)
     }
 
     private func rebuildOptionsBar() {
@@ -456,7 +456,7 @@ final class OverlayView: NSView, NSTextFieldDelegate {
             let theme = NSPopUpButton(frame: NSRect(x: 0, y: 0, width: 130, height: 26), pullsDown: false)
             theme.appearance = NSAppearance(named: .darkAqua)
             let current = TextTheme.matching(style: textStyle, font: textFont, color: colorIndex, size: textSizeIndex)
-            theme.addItem(withTitle: "自定义")
+            theme.addItem(withTitle: L("自定义"))
             theme.lastItem?.isHidden = current != nil
             for t in TextTheme.all {
                 theme.addItem(withTitle: t.name)
@@ -467,11 +467,11 @@ final class OverlayView: NSView, NSTextFieldDelegate {
             theme.selectItem(at: current.map { $0 + 1 } ?? 0)
             theme.target = self
             theme.action = #selector(themeChanged(_:))
-            theme.toolTip = "文字主题"
-            views.append(hudLabel("主题"))
+            theme.toolTip = L("文字主题")
+            views.append(hudLabel(L("主题")))
             views.append(theme)
             views.append(separator())
-            views.append(hudLabel("样式"))
+            views.append(hudLabel(L("样式")))
             // 样式按钮排成上下两排（九宫格那样），工具条短一些
             let chips = TextStyle.allCases.map { s -> StyleChip in
                 let chip = StyleChip(style: s, target: self, action: #selector(styleClicked(_:)))
@@ -509,7 +509,7 @@ final class OverlayView: NSView, NSTextFieldDelegate {
             views.append(seg)
         } else {
             if tool == .eraser {
-                views.append(hudLabel("按住拖过要擦的标注，⌘Z 可恢复"))
+                views.append(hudLabel(L("按住拖过要擦的标注，⌘Z 可恢复")))
                 layoutRow(views, in: optionsBar, height: 36, padding: 10, spacing: 4)
                 optionsBar.isHidden = false
                 return
@@ -528,16 +528,16 @@ final class OverlayView: NSView, NSTextFieldDelegate {
                 seg.controlSize = .small
                 seg.selectedSegment = shapes.firstIndex(of: tool) ?? 0
                 seg.appearance = NSAppearance(named: .darkAqua)
-                for (i, n) in ["矩形", "椭圆", "菱形"].enumerated() { seg.setToolTip(n, forSegment: i) }
+                for (i, n) in [L("矩形"), L("椭圆"), L("菱形")].enumerated() { seg.setToolTip(n, forSegment: i) }
                 seg.sizeToFit()
                 views += [seg, separator()]
-                views.append(hudLabel("填充"))
-                let fillSeg = NSSegmentedControl(labels: ["无", "淡色", "实心"], trackingMode: .selectOne, target: self, action: #selector(fillChanged(_:)))
+                views.append(hudLabel(L("填充")))
+                let fillSeg = NSSegmentedControl(labels: [L("无"), L("淡色"), L("实心")], trackingMode: .selectOne, target: self, action: #selector(fillChanged(_:)))
                 fillSeg.controlSize = .small
                 fillSeg.selectedSegment = min(2, max(0, Prefs.fill))
                 fillSeg.appearance = NSAppearance(named: .darkAqua)
-                fillSeg.setToolTip("跟边框同色、调淡", forSegment: 1)
-                fillSeg.setToolTip("跟边框同色", forSegment: 2)
+                fillSeg.setToolTip(L("跟边框同色、调淡"), forSegment: 1)
+                fillSeg.setToolTip(L("跟边框同色"), forSegment: 2)
                 fillSeg.sizeToFit()
                 views.append(fillSeg)
                 views.append(separator())
@@ -546,14 +546,14 @@ final class OverlayView: NSView, NSTextFieldDelegate {
                 let op = NSSlider(value: Prefs.opacity * 100, minValue: 10, maxValue: 100, target: self, action: #selector(opacityChanged(_:)))
                 op.controlSize = .small
                 op.frame.size = NSSize(width: 70, height: 18)
-                op.toolTip = "透明度"
-                views += [hudLabel("透明"), op, separator()]
+                op.toolTip = L("透明度")
+                views += [hudLabel(AppLanguage.current == .zh ? "透明" : L("透明度")), op, separator()]
             }
             if tool.sketchable {
-                let b = NSButton(checkboxWithTitle: "手绘", target: self, action: #selector(sketchChanged(_:)))
+                let b = NSButton(checkboxWithTitle: L("手绘"), target: self, action: #selector(sketchChanged(_:)))
                 b.state = Prefs.sketch ? .on : .off
-                b.attributedTitle = NSAttributedString(string: "手绘", attributes: [.foregroundColor: NSColor(white: 0.92, alpha: 1), .font: NSFont.systemFont(ofSize: 12)])
-                b.toolTip = "手绘风格：线条像手画的（类似 Excalidraw）"
+                b.attributedTitle = NSAttributedString(string: L("手绘"), attributes: [.foregroundColor: NSColor(white: 0.92, alpha: 1), .font: NSFont.systemFont(ofSize: 12)])
+                b.toolTip = L("手绘风格：线条像手画的（类似 Excalidraw）")
                 b.sizeToFit()
                 views += [b, separator()]
             }
@@ -563,10 +563,10 @@ final class OverlayView: NSView, NSTextFieldDelegate {
                 seg.selectedSegment = Prefs.numberStyle
                 seg.appearance = NSAppearance(named: .darkAqua)
                 seg.sizeToFit()
-                let b = NSButton(checkboxWithTitle: "带文字", target: self, action: #selector(numberTextChanged(_:)))
+                let b = NSButton(checkboxWithTitle: L("带文字"), target: self, action: #selector(numberTextChanged(_:)))
                 b.state = Prefs.numberText ? .on : .off
-                b.attributedTitle = NSAttributedString(string: "带文字", attributes: [.foregroundColor: NSColor(white: 0.92, alpha: 1), .font: NSFont.systemFont(ofSize: 12)])
-                b.toolTip = "放下序号后直接在旁边打字说明"
+                b.attributedTitle = NSAttributedString(string: L("带文字"), attributes: [.foregroundColor: NSColor(white: 0.92, alpha: 1), .font: NSFont.systemFont(ofSize: 12)])
+                b.toolTip = L("放下序号后直接在旁边打字说明")
                 b.sizeToFit()
                 views += [seg, b, separator()]
             }
@@ -660,7 +660,7 @@ final class OverlayView: NSView, NSTextFieldDelegate {
         rebuildOptionsBar()
         layoutControls()
         updateCursor()
-        Toast.show(board == .screen ? "画板：随手画，回车复制，Esc 退出" : "随手画，回车复制，Esc 退出")
+        Toast.show(board == .screen ? L("画板：随手画，回车复制，Esc 退出") : L("随手画，回车复制，Esc 退出"))
     }
 
     #if DEBUG_HOOKS
@@ -685,9 +685,9 @@ final class OverlayView: NSView, NSTextFieldDelegate {
     @objc private func moreAction(_ b: IconButton) {
         let m = NSMenu()
         m.autoenablesItems = false
-        for (title, sym, def, sel) in [("长截图", "arrow.up.and.down.text.horizontal", HotKeys.longShot, #selector(longAction)),
-                                        ("录屏", "record.circle", HotKeys.record, #selector(recordAction)),
-                                        ("带壳截图", "macbook.and.iphone", HotKeys.shell, #selector(shellAction))] {
+        for (title, sym, def, sel) in [(L("长截图"), "arrow.up.and.down.text.horizontal", HotKeys.longShot, #selector(longAction)),
+                                        (L("录屏"), "record.circle", HotKeys.record, #selector(recordAction)),
+                                        (L("带壳截图"), "macbook.and.iphone", HotKeys.shell, #selector(shellAction))] {
             let it = NSMenuItem(title: def.disabled ? title : "\(title)    \(def.display)", action: sel, keyEquivalent: "")
             it.target = self
             it.image = NSImage(systemSymbolName: sym, accessibilityDescription: nil)
@@ -836,9 +836,9 @@ final class OverlayView: NSView, NSTextFieldDelegate {
         DispatchQueue.main.async {
             Output.copy(img, scale: scale)
             if Prefs.autoSave, let url = Output.save(img) {
-                Toast.show("已复制，并保存到 \(url.deletingLastPathComponent().lastPathComponent)")
+                Toast.show(LF("已复制，并保存到 %@", url.deletingLastPathComponent().lastPathComponent))
             } else {
-                Toast.show("已复制到剪贴板")
+                Toast.show(L("已复制到剪贴板"))
             }
         }
     }
@@ -850,7 +850,7 @@ final class OverlayView: NSView, NSTextFieldDelegate {
         if saveAs {
             Output.saveAs(img)
         } else if let url = Output.save(img) {
-            Toast.show("已保存：\(url.lastPathComponent)")
+            Toast.show(LF("已保存：%@", url.lastPathComponent))
         }
     }
 
@@ -901,7 +901,7 @@ final class OverlayView: NSView, NSTextFieldDelegate {
         Output.copy(img, scale: scale)
         if let url = Output.save(img) {
             OpenWith.open(url)
-            Toast.show("已保存，用「\(OpenWith.appName)」打开")
+            Toast.show(LF("已保存，用「%@」打开", OpenWith.appName))
         }
     }
 
@@ -955,10 +955,10 @@ final class OverlayView: NSView, NSTextFieldDelegate {
             multiBar.isHidden = true
             return
         }
-        multiLabel.stringValue = "已选 \(multi.count) 个窗口" + (multiDesktop ? " + 桌面壁纸做底" : "") + "  ·  Shift+点击继续选"
+        multiLabel.stringValue = LF("已选 %@ 个窗口", "\(multi.count)") + (multiDesktop ? L(" + 桌面壁纸做底") : "") + L("  ·  Shift+点击继续选")
         multiLabel.sizeToFit()
         var views: [NSView] = [multiLabel, separator()]
-        for (t, sel) in [("完成", #selector(multiDone)), ("保存", #selector(multiSave)), ("带壳", #selector(multiShell)), ("贴图", #selector(multiPin)), ("取消", #selector(cancelAction))] {
+        for (t, sel) in [(L("完成"), #selector(multiDone)), (L("保存"), #selector(multiSave)), (L("带壳"), #selector(multiShell)), (L("贴图"), #selector(multiPin)), (L("取消"), #selector(cancelAction))] {
             let b = NSButton(title: t, target: self, action: sel)
             b.bezelStyle = .rounded
             b.controlSize = .small
@@ -1022,12 +1022,12 @@ final class OverlayView: NSView, NSTextFieldDelegate {
         guard let (img, scale) = finishMulti() else { return }
         Output.copy(img, scale: scale)
         if Prefs.autoSave { Output.save(img) }
-        Toast.show("已复制 \(multi.count) 个窗口")
+        Toast.show(LF("已复制 %@ 个窗口", "\(multi.count)"))
     }
     @objc private func multiSave() {
         guard let (img, scale) = finishMulti() else { return }
         Output.copy(img, scale: scale)
-        if let u = Output.save(img) { Toast.show("已保存：\(u.lastPathComponent)") }
+        if let u = Output.save(img) { Toast.show(LF("已保存：%@", u.lastPathComponent)) }
     }
     @objc private func multiShell() {
         guard let (img, scale) = finishMulti() else { return }
@@ -1076,7 +1076,7 @@ final class OverlayView: NSView, NSTextFieldDelegate {
 
     /// AI 输入条：一句话说需求，回车直接交给 AI
     private func buildAIBar() {
-        aiField.placeholderString = "说说想怎么美化，回车交给 AI（不填就加精美背景）"
+        aiField.placeholderString = L("说说想怎么美化，回车交给 AI（不填就加精美背景）")
         aiField.font = .systemFont(ofSize: 13)
         aiField.bezelStyle = .roundedBezel
         aiField.appearance = NSAppearance(named: .darkAqua)
@@ -1089,8 +1089,8 @@ final class OverlayView: NSView, NSTextFieldDelegate {
         aiField.cell?.isScrollable = false
         let inputHeight: CGFloat = 38
         aiField.frame.size.height = inputHeight
-        let mic = IconButton(symbol: "mic.fill", tip: "语音输入（系统听写）", size: 28, pointSize: 14, target: self, action: #selector(aiDictate))
-        let go = IconButton(symbol: "arrow.up.circle.fill", tip: "交给 AI", size: 28, pointSize: 18, target: self, action: #selector(aiSubmit))
+        let mic = IconButton(symbol: "mic.fill", tip: L("语音输入（系统听写）"), size: 28, pointSize: 14, target: self, action: #selector(aiDictate))
+        let go = IconButton(symbol: "arrow.up.circle.fill", tip: L("交给 AI"), size: 28, pointSize: 18, target: self, action: #selector(aiSubmit))
         go.tint = NSColor(srgbRed: 1, green: 0.8, blue: 0.3, alpha: 1)
         var presets: [NSView] = []
         for (i, p) in AIPresets.items.enumerated() where !p.1.isEmpty {
@@ -1103,12 +1103,12 @@ final class OverlayView: NSView, NSTextFieldDelegate {
             b.sizeToFit()
             presets.append(b)
         }
-        let layers = NSButton(title: "拆分图层", target: self, action: #selector(aiSplitLayers))
+        let layers = NSButton(title: L("拆分图层"), target: self, action: #selector(aiSplitLayers))
         layers.bezelStyle = .rounded
         layers.controlSize = .small
         layers.font = .systemFont(ofSize: 12)
         layers.appearance = NSAppearance(named: .darkAqua)
-        layers.toolTip = "把当前截图拆成可拖动的前景，使用所选 AI 接口补全背景（可能计费）"
+        layers.toolTip = L("把当前截图拆成可拖动的前景，使用所选 AI 接口补全背景（可能计费）")
         layers.sizeToFit()
         presets.append(layers)
 
@@ -1345,7 +1345,7 @@ final class OverlayView: NSView, NSTextFieldDelegate {
         hintView.isHidden = !showHint
     }
 
-    private static let hintText = NSAttributedString(string: "悬停高亮窗口 · 单击锁定 · 拖动框选 · Shift+点击多选 · C 复制颜色 · 双击⌥ 保存并打开 · Esc 退出",
+    private static let hintText = NSAttributedString(string: L("悬停高亮窗口 · 单击锁定 · 拖动框选 · Shift+点击多选 · C 复制颜色 · 双击⌥ 保存并打开 · Esc 退出"),
         attributes: [.font: NSFont.systemFont(ofSize: 13), .foregroundColor: NSColor(white: 1, alpha: 0.9)])
 
     private func hintFrame() -> NSRect {
@@ -1855,7 +1855,7 @@ final class OverlayView: NSView, NSTextFieldDelegate {
     private func startNumberLabel(for n: Annotation) {
         let t = Annotation(tool: .text, color: n.color, width: 2)
         t.style = .whiteStroke
-        t.fontIndex = Fonts.all.firstIndex { $0.name == "苹方 粗体" } ?? 0
+        t.fontIndex = Fonts.all.firstIndex { $0.name == L("苹方 粗体") } ?? 0
         t.fontSize = (n.width * 1.35).rounded()
         let h = TextRender.box("字", font: t.font, style: t.style, topLeft: .zero).height
         let gap: CGFloat = n.numberStyle == .glow ? n.width * 0.6 + 6 : 6
@@ -1998,7 +1998,7 @@ final class OverlayView: NSView, NSTextFieldDelegate {
                 if let c = colorAt(mouse) {
                     let text = ColorFormat.current.format(c.r, c.g, c.b)
                     Output.copyText(text)
-                    Toast.show("已复制颜色 \(text)（\(ColorNames.name(c.r, c.g, c.b))）")
+                    Toast.show(LF("已复制颜色 %@（%@）", text, ColorNames.name(c.r, c.g, c.b)))
                 }
             }
         }
