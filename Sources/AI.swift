@@ -115,6 +115,35 @@ enum AIClient {
         return "\(Int(w / 8) * 8)x\(Int(h / 8) * 8)"
     }
 
+    struct DesignElement: Decodable {
+        let name: String
+        let kind: String
+        let box_2d: [Int]
+    }
+
+    static func designElements(png: Data, config: Configuration) async throws -> [DesignElement] {
+        struct Layout: Decodable { let layers: [DesignElement] }
+        guard config.provider == .gemini else { throw APIError(message: "设计元素拆分目前需要在 AI 设置中选用 Gemini") }
+        let base = config.base.hasSuffix("/") ? String(config.base.dropLast()) : config.base
+        var req = try request("\(base)/v1beta/models/\(config.model):generateContent", key: config.key)
+        req.setValue(config.key, forHTTPHeaderField: "x-goog-api-key")
+        if req.url?.host == "generativelanguage.googleapis.com" { req.setValue(nil, forHTTPHeaderField: "Authorization") }
+        req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        let prompt = """
+        Locate editable visual elements in this poster. Return only JSON: {"layers":[{"name":"简短中文图层名称","kind":"text" or "object","box_2d":[ymin,xmin,ymax,xmax]}]}. Use integers 0–1000 from the top left. Return at most 8 tight boxes in front-to-back order. Separate each title or subtitle line, logo, and distinct decorations (including a shape behind a logo). Treat each text line and logo as a whole. Omit the base background, shadows, and tiny details. Do not redraw or export images.
+        """
+        req.httpBody = try JSONSerialization.data(withJSONObject: ["contents": [["parts": [["text": prompt], ["inlineData": ["mimeType": "image/png", "data": png.base64EncodedString()]]]]], "generationConfig": ["responseModalities": ["TEXT"]]])
+        let json = try await send(req)
+        let candidates = json["candidates"] as? [[String: Any]] ?? []
+        let parts = (candidates.first?["content"] as? [String: Any])?["parts"] as? [[String: Any]] ?? []
+        let answer = parts.filter { ($0["thought"] as? Bool) != true }.compactMap { $0["text"] as? String }.joined()
+        guard let begin = answer.firstIndex(of: "{"), let end = answer.lastIndex(of: "}"), begin < end,
+              let layout = try? JSONDecoder().decode(Layout.self, from: Data(answer[begin...end].utf8)) else {
+            throw APIError(message: "Gemini 没有返回可用的元素位置，可改用按前景拆分")
+        }
+        return Array(layout.layers.prefix(8))
+    }
+
     private static func request(_ url: String, key: String) throws -> URLRequest {
         guard let u = URL(string: url) else { throw APIError(message: "接口地址不正确") }
         var req = URLRequest(url: u, timeoutInterval: 240)
@@ -573,15 +602,16 @@ final class AIWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate, NSTextVie
         variants.isHidden = true
         root.addSubview(variants)
         var ax = imageBox.frame.maxX - 12
-        for (t, icon, sel) in [("贴到屏幕", "pin", #selector(pinResult)), ("保存", "square.and.arrow.down", #selector(saveResult)), ("复制", "doc.on.doc", #selector(copyResult))] {
+        for (t, icon, sel) in [("贴到屏幕", "pin", #selector(pinResult)), ("保存", "square.and.arrow.down", #selector(saveResult)), ("复制", "doc.on.doc", #selector(copyResult)), ("拆图层", "square.on.square", #selector(splitLayers))] {
             let c = AIChip(t, icon: icon, target: self, action: sel)
             c.fontSize = 12
             c.fit(height: 28)
             ax -= c.frame.width
             c.frame.origin = NSPoint(x: ax, y: imageBox.frame.maxY - 12 - 28)
             c.autoresizingMask = [.minYMargin, .minXMargin]
-            c.isHidden = true
+            c.isHidden = sel != #selector(splitLayers)
             if t == "保存" { c.toolTip = "按住 ⌥ 点击：另存为" }
+            if sel == #selector(splitLayers) { c.toolTip = "拆分当前预览的图片：本机识别前景，再调用当前 AI 接口补全背景（可能计费）" }
             root.addSubview(c)
             actions.append(c)
             ax -= 6
@@ -796,6 +826,17 @@ final class AIWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate, NSTextVie
                 showResult(true)
             }
         }
+    }
+
+    @objc private func splitLayers() {
+        guard task == nil else { return }
+        let image = compare[1].on ? (result ?? source) : source
+        let config = AIClient.Configuration()
+        guard !config.key.isEmpty else {
+            if configPanel.isHidden { toggleConfig() }
+            return
+        }
+        AILayerWindow.open(image, config: config)
     }
 
     @objc private func copyResult() {

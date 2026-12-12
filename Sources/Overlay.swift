@@ -605,22 +605,27 @@ final class OverlayView: NSView, NSTextFieldDelegate {
 
         let gap: CGFloat = 8
         let tb = toolbar.frame.size
-        var x = min(max(4, s.maxX - tb.width), bounds.width - tb.width - 4)
+        var x = max(4, min(s.maxX - tb.width, bounds.width - tb.width - 4))
         let ob = optionsBar.isHidden ? 0 : optionsBar.frame.height + 6
+        // 全屏应用可能临时显示菜单栏（或有刘海），工具条整组避开顶部。
+        let ceiling = bounds.maxY - max(NSStatusBar.system.thickness, shot.screen.safeAreaInsets.top) - 4
         var y = s.minY - tb.height - gap
         var optionsBelow = true
         if y - ob < 4 {
-            y = s.maxY + gap
-            optionsBelow = false
-            if y + tb.height + ob > bounds.height - 4 {
+            let above = s.maxY + gap
+            if above + tb.height + ob <= ceiling {
+                y = above
+                optionsBelow = false
+            } else {
+                // 上下都不够，就把主工具栏和选项条一起放进选区内侧。
                 y = s.minY + gap + ob
-                optionsBelow = true
             }
         }
+        y = min(max(y, 4 + (optionsBelow ? ob : 0)), ceiling - tb.height - (optionsBelow ? 0 : ob))
         toolbar.setFrameOrigin(NSPoint(x: x, y: y))
         if !optionsBar.isHidden {
             let ow = optionsBar.frame.width
-            let ox = min(max(4, x + tb.width - ow), bounds.width - ow - 4)
+            let ox = max(4, min(x + tb.width - ow, bounds.width - ow - 4))
             let oy = optionsBelow ? y - optionsBar.frame.height - 6 : y + tb.height + 6
             optionsBar.setFrameOrigin(NSPoint(x: ox, y: oy))
         }
@@ -1077,23 +1082,89 @@ final class OverlayView: NSView, NSTextFieldDelegate {
         aiField.appearance = NSAppearance(named: .darkAqua)
         aiField.target = self
         aiField.action = #selector(aiSubmit)
-        aiField.frame.size = NSSize(width: 360, height: 26)
+        aiField.usesSingleLineMode = false
+        aiField.maximumNumberOfLines = 2
+        aiField.lineBreakMode = .byWordWrapping
+        aiField.cell?.wraps = true
+        aiField.cell?.isScrollable = false
+        let inputHeight: CGFloat = 38
+        aiField.frame.size.height = inputHeight
         let mic = IconButton(symbol: "mic.fill", tip: "语音输入（系统听写）", size: 28, pointSize: 14, target: self, action: #selector(aiDictate))
         let go = IconButton(symbol: "arrow.up.circle.fill", tip: "交给 AI", size: 28, pointSize: 18, target: self, action: #selector(aiSubmit))
         go.tint = NSColor(srgbRed: 1, green: 0.8, blue: 0.3, alpha: 1)
-        var views: [NSView] = [aiField, mic, go, separator()]
+        var presets: [NSView] = []
         for (i, p) in AIPresets.items.enumerated() where !p.1.isEmpty {
             let b = NSButton(title: p.0, target: self, action: #selector(aiPreset(_:)))
             b.tag = i
             b.bezelStyle = .rounded
             b.controlSize = .small
-            b.font = .systemFont(ofSize: 11)
+            b.font = .systemFont(ofSize: 12)
             b.appearance = NSAppearance(named: .darkAqua)
             b.sizeToFit()
-            views.append(b)
+            presets.append(b)
         }
-        layoutRow(views, in: optionsBar, height: 40, padding: 8, spacing: 4)
+        let layers = NSButton(title: "拆分图层", target: self, action: #selector(aiSplitLayers))
+        layers.bezelStyle = .rounded
+        layers.controlSize = .small
+        layers.font = .systemFont(ofSize: 12)
+        layers.appearance = NSAppearance(named: .darkAqua)
+        layers.toolTip = "把当前截图拆成可拖动的前景，使用所选 AI 接口补全背景（可能计费）"
+        layers.sizeToFit()
+        presets.append(layers)
+
+        let pad: CGFloat = 8, gap: CGFloat = 4, rowHeight: CGFloat = 28
+        let actionsWidth = mic.frame.width + go.frame.width + gap * 2
+        let presetsWidth = presets.reduce(CGFloat(0)) { $0 + $1.frame.width } + CGFloat(presets.count - 1) * gap
+        let divider = separator()
+        let fixedWidth = pad * 2 + actionsWidth + divider.frame.width + gap * 2 + presetsWidth
+        // 和上面的主工具栏等宽，对齐左右边缘；剩余宽度全部给输入框。
+        let width = min(toolbar.frame.width, bounds.width - 8)
+        if width >= fixedWidth + 140 {
+            aiField.frame.size.width = width - fixedWidth
+            layoutRow([aiField, mic, go, divider] + presets, in: optionsBar, height: inputHeight + 12, padding: pad, spacing: gap)
+            optionsBar.isHidden = false
+            return
+        }
+
+        // 只有单排会挤窄输入框时，才把快捷操作放到下一排，面板仍然等宽。
+        let innerWidth = width - pad * 2
+        aiField.frame.size.width = max(1, innerWidth - actionsWidth)
+        var rows: [[NSView]] = [[aiField, mic, go], []]
+        var used: CGFloat = 0
+        for preset in presets {
+            let extra = rows[rows.count - 1].isEmpty ? 0 : gap
+            if used + extra + preset.frame.width > innerWidth, !rows[rows.count - 1].isEmpty {
+                rows.append([])
+                used = 0
+            }
+            if used > 0 { used += gap }
+            rows[rows.count - 1].append(preset)
+            used += preset.frame.width
+        }
+        optionsBar.subviews.forEach { $0.removeFromSuperview() }
+        let shortRows = CGFloat(rows.count - 1)
+        optionsBar.setFrameSize(NSSize(width: width, height: pad * 2 + inputHeight + shortRows * (rowHeight + gap)))
+        for (index, row) in rows.reversed().enumerated() {
+            var x = pad
+            let y = pad + CGFloat(index) * (rowHeight + gap)
+            let height = index == rows.count - 1 ? inputHeight : rowHeight
+            for view in row {
+                view.frame.origin = NSPoint(x: x, y: y + (height - view.frame.height) / 2)
+                optionsBar.addSubview(view)
+                x += view.frame.width + gap
+            }
+        }
         optionsBar.isHidden = false
+    }
+
+    @objc private func aiSplitLayers() {
+        guard let (image, scale) = finish(effects: false) else { return }
+        let config = AIClient.Configuration()
+        if config.key.isEmpty {
+            AIWindow.open(image, scale: scale)
+        } else {
+            AILayerWindow.open(image, config: config)
+        }
     }
 
     @objc private func aiDictate() {
