@@ -82,7 +82,7 @@ final class SettingsWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate {
     }
 
     private init() {
-        let W: CGFloat = 640
+        let W: CGFloat = 720
         let dx: CGFloat = AppLanguage.current == .zh ? 0 : 60   // 英文日文的标签更长，右边的控件整体右移
         super.init(contentRect: NSRect(x: 0, y: 0, width: W, height: 300), styleMask: [.titled, .closable], backing: .buffered, defer: false)
         title = L("100shot 设置")
@@ -97,7 +97,7 @@ final class SettingsWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate {
         var y: CGFloat = 20
         func finishPage() {
             guard let item = tabs.tabViewItems.last else { return }
-            let h = max(y + 24, 300)
+            let h = max(y + 30, 390)
             root.frame.size = NSSize(width: W, height: h)
             item.viewController?.preferredContentSize = root.frame.size
         }
@@ -139,15 +139,15 @@ final class SettingsWindow: NSWindow, NSWindowDelegate, NSTextFieldDelegate {
         for (i, h) in HotKeys.all.enumerated() {
             let col = CGFloat(i % 2)
             let l = NSTextField(labelWithString: h.title)
-            l.frame = NSRect(x: 36 + col * 300, y: y + 4, width: 140, height: 18)
+            l.frame = NSRect(x: 36 + col * 340, y: y + 5, width: 160, height: 18)
             root.addSubview(l)
             let r = HotKeyRecorder(def: h)
-            r.frame = NSRect(x: 180 + col * 300, y: y, width: 130, height: 26)
+            r.frame = NSRect(x: 196 + col * 340, y: y, width: 150, height: 28)
             root.addSubview(r)
             recorders.append(r)
-            if i % 2 == 1 { y += 36 }
+            if i % 2 == 1 { y += 40 }
         }
-        if HotKeys.all.count % 2 == 1 { y += 36 }
+        if HotKeys.all.count % 2 == 1 { y += 40 }
         let reset = NSButton(title: L("恢复默认快捷键"), target: self, action: #selector(resetHotKeys))
         reset.bezelStyle = .rounded
         reset.controlSize = .small
