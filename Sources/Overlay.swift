@@ -1355,10 +1355,11 @@ final class OverlayView: NSView, NSTextFieldDelegate {
 
     // MARK: 正在画的标注单独显示
 
-    private func showLive(_ a: Annotation) {
+    /// fresh：刚新建、还没画进标注图层的标注，不用重画整个标注图层（整块选区重画要十几毫秒，下笔那一下会顿）
+    private func showLive(_ a: Annotation, fresh: Bool = false) {
         liveAnno = a
         liveView.isHidden = false
-        refresh()   // 从标注图层里去掉它（之后由 liveView 单独画）
+        if !fresh { refresh() }   // 从标注图层里去掉它（之后由 liveView 单独画）
         updateLive()
     }
 
@@ -1370,10 +1371,15 @@ final class OverlayView: NSView, NSTextFieldDelegate {
     }
 
     private func endLive() {
-        guard let a = liveAnno else { return }
+        guard liveAnno != nil else { return }
         liveAnno = nil
         liveView.isHidden = true
-        refresh()
+        // 标注图层已经在显示：只重画这个标注占的那块，不重画整块选区
+        if let sel = selection, !annotations.isEmpty, !annoView.isHidden, annoView.frame == sel {
+            annoView.setNeedsDisplay(liveView.frame.offsetBy(dx: -sel.minX, dy: -sel.minY))
+        } else {
+            refresh()
+        }
     }
 
     private func sizeTagText(_ r: NSRect) -> NSAttributedString {
@@ -1651,6 +1657,7 @@ final class OverlayView: NSView, NSTextFieldDelegate {
         case .resizing(let h, let orig):
             selection = resized(orig, handle: h, to: p)
         case .drawing(let a):
+            PerfMonitor.strokeEvent(event)
             defer { updateLive(); partial = .zero }
             let q = selection.map { NSPoint(x: min(max(p.x, $0.minX), $0.maxX), y: min(max(p.y, $0.minY), $0.maxY)) } ?? p
             switch a.tool {
@@ -1710,6 +1717,7 @@ final class OverlayView: NSView, NSTextFieldDelegate {
             }
         case .drawing(let a):
             phase = .selected
+            PerfMonitor.strokeEnd("\(a.tool)")
             if [.rect, .ellipse, .arrow, .line, .diamond].contains(a.tool) {
                 if hypot(a.end.x - a.start.x, a.end.y - a.start.y) < 3 { annotations.removeAll { $0 === a } }
             }
@@ -1848,7 +1856,8 @@ final class OverlayView: NSView, NSTextFieldDelegate {
         }
         annotations.append(a)
         phase = .drawing(a)
-        showLive(a)
+        PerfMonitor.strokeBegin()
+        showLive(a, fresh: true)
     }
 
     /// 序号旁边的说明文字：和序号同色、白色描边、不带底色，不写字就自动去掉

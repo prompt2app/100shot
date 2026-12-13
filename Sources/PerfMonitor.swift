@@ -112,9 +112,11 @@ enum PerfMonitor {
 
     private static func watchRunLoop() {
         var begin: CFAbsoluteTime = 0
-        let obs = CFRunLoopObserverCreateWithHandler(nil, CFRunLoopActivity([.afterWaiting, .beforeWaiting]).rawValue, true, 0) { _, act in
+        // order 用最大值：排在系统提交图层（CATransaction）之后，算上提交和绘制的时间
+        let obs = CFRunLoopObserverCreateWithHandler(nil, CFRunLoopActivity([.afterWaiting, .beforeWaiting]).rawValue, true, CFIndex.max) { _, act in
             let now = CFAbsoluteTimeGetCurrent()
             if act == .afterWaiting { begin = now; return }
+            if stroke != nil, begin > 0 { stroke!.loops += 1; stroke!.loopMs += (now - begin) * 1000; stroke!.loopMax = max(stroke!.loopMax, (now - begin) * 1000) }
             if begin > 0, now - begin > 0.1 {
                 let ev = NSApp.currentEvent.map { "\($0.type.rawValue)" } ?? "-"
                 log("主线程一次处理用了 \(Int((now - begin) * 1000))ms（事件类型 \(ev)）")
@@ -135,6 +137,37 @@ enum PerfMonitor {
             }
             return e
         }
+    }
+
+    // MARK: 画一笔的流畅度（详细模式下记）
+
+    struct Stroke {
+        var events = 0, loops = 0
+        var first: TimeInterval = 0, last: TimeInterval = 0, maxGap: TimeInterval = 0
+        var lagSum: TimeInterval = 0, lagMax: TimeInterval = 0
+        var loopMs = 0.0, loopMax = 0.0
+    }
+    private static var stroke: Stroke?
+
+    static func strokeBegin() { if verbose { stroke = Stroke() } }
+
+    static func strokeEvent(_ e: NSEvent) {
+        guard stroke != nil else { return }
+        let now = ProcessInfo.processInfo.systemUptime, lag = now - e.timestamp
+        if stroke!.events == 0 { stroke!.first = e.timestamp } else { stroke!.maxGap = max(stroke!.maxGap, e.timestamp - stroke!.last) }
+        stroke!.last = e.timestamp
+        stroke!.events += 1
+        stroke!.lagSum += lag; stroke!.lagMax = max(stroke!.lagMax, lag)
+    }
+
+    static func strokeEnd(_ name: String) {
+        guard let s = stroke else { return }
+        stroke = nil
+        guard s.events > 1 else { return }
+        let dur = s.last - s.first
+        log(String(format: "画%@：%.2f 秒 %d 个拖动事件（%.0f 个/秒，最大间隔 %.0fms），事件延迟平均 %.1fms 最大 %.1fms，每轮处理平均 %.1fms 最大 %.1fms",
+                   name, dur, s.events, Double(s.events - 1) / max(dur, 0.001), s.maxGap * 1000,
+                   s.lagSum / Double(s.events) * 1000, s.lagMax * 1000, s.loopMs / Double(max(s.loops, 1)), s.loopMax))
     }
 
     /// 绘制太慢就记一笔
