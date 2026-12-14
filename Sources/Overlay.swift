@@ -128,7 +128,7 @@ final class CaptureSession {
         NSApp.activate(ignoringOtherApps: true)
         NSApp.presentationOptions = [.hideDock, .hideMenuBar]
         PerfMonitor.log("藏菜单栏：\(NSApp.presentationOptions.contains(.hideMenuBar))")
-        for w in windows { w.orderFrontRegardless() }
+        for w in windows { w.updateLevel(forMouse: mouse); w.orderFrontRegardless() }
         let kv = keyView ?? views.first
         kv?.window?.makeKeyAndOrderFront(nil)
         kv?.window?.makeFirstResponder(kv)
@@ -168,7 +168,7 @@ final class OverlayWindow: NSWindow {
         // 刚好盖住菜单栏和程序坞；不能太高，否则输入法候选词、下拉菜单会被挡住
         // 和 QQ 截图一样：窗口放在菜单栏下面（20），截图时把菜单栏、程序坞藏起来。
         // 以前放在菜单栏上面（26），镜像外接屏时系统处理这种窗口更吃力，打字、动鼠标外接屏会卡
-        level = NSWindow.Level(rawValue: 20)
+        level = OverlayWindow.normalLevel
         isOpaque = true
         backgroundColor = .black
         hasShadow = false
@@ -182,6 +182,34 @@ final class OverlayWindow: NSWindow {
     }
     override var canBecomeKey: Bool { true }
     override var canBecomeMain: Bool { true }
+
+    // 菜单栏虽然藏了，鼠标碰到屏幕顶边系统还是会把它滑出来，盖在遮罩上面（层级 24 > 20），
+    // 从左上角拉选区时就点中了苹果菜单。所以鼠标靠近顶边时临时把遮罩提到菜单栏上面，离开再放回去，
+    // 平时仍在菜单栏下面，镜像外接屏不卡。
+    static let normalLevel = NSWindow.Level(rawValue: 20)
+    static let aboveMenuBarLevel = NSWindow.Level(rawValue: 26)
+
+    /// 按鼠标位置（屏幕坐标）调整层级；留出刘海屏菜单栏高度再多一点，有回差免得来回切
+    func updateLevel(forMouse p: NSPoint) {
+        guard let s = screen ?? NSScreen.screens.first(where: { NSMouseInRect(p, $0.frame, false) }) else { return }
+        let band = max(40, s.safeAreaInsets.top + 10)
+        let distToTop = frame.maxY - p.y
+        let inside = p.x >= frame.minX && p.x <= frame.maxX && p.y >= frame.minY
+        if inside && distToTop <= band {
+            if level != Self.aboveMenuBarLevel { level = Self.aboveMenuBarLevel }
+        } else if !inside || distToTop > band + 20 {
+            if level != Self.normalLevel { level = Self.normalLevel }
+        }
+    }
+
+    override func sendEvent(_ event: NSEvent) {
+        switch event.type {
+        case .mouseMoved, .leftMouseDragged, .rightMouseDragged, .otherMouseDragged, .leftMouseDown:
+            updateLevel(forMouse: NSEvent.mouseLocation)
+        default: break
+        }
+        super.sendEvent(event)
+    }
 }
 
 /// 用闭包绘制的小视图（放大镜、提示条、正在画的标注），坐标和父视图一致
@@ -633,10 +661,13 @@ final class OverlayView: NSView, NSTextFieldDelegate {
         sizeLabel.stringValue = "\(Int((s.width * shot.scale).rounded())) × \(Int((s.height * shot.scale).rounded()))"
         let t = topBar.frame.size
         x = min(max(4, s.minX), bounds.width - t.width - 4)
+        // 和工具栏一样避开菜单栏那一条：选区顶到屏幕上边时放进选区里、菜单栏下面，
+        // 不然和滑出来的菜单栏叠在一起，看着乱
+        let inside = min(s.maxY, ceiling) - t.height - 6
         y = s.maxY + 6
-        if y + t.height > bounds.height - 2 { y = s.maxY - t.height - 6 }
+        if y + t.height > ceiling { y = inside }
         // 别和工具栏重叠
-        if NSRect(origin: NSPoint(x: x, y: y), size: t).intersects(toolbar.frame) { y = s.maxY - t.height - 6 }
+        if NSRect(origin: NSPoint(x: x, y: y), size: t).intersects(toolbar.frame) { y = inside }
         topBar.setFrameOrigin(NSPoint(x: x, y: y))
     }
 
