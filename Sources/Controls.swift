@@ -27,6 +27,23 @@ final class HUDPanel: NSView {
     override func resetCursorRects() { addCursorRect(bounds, cursor: .arrow) }
 }
 
+/// 下拉框：系统默认把选中项对齐到按钮上，按钮贴着屏幕底边（贴边截图）时下面放不下，菜单只剩几行要滚动；
+/// 这时改成整块往上弹，放得下就照系统默认
+final class UpPopUpButton: NSPopUpButton {
+    override func mouseDown(with event: NSEvent) {
+        guard isEnabled, let menu, let win = window, let screen = win.screen else { return super.mouseDown(with: event) }
+        let r = win.convertToScreen(convert(bounds, to: nil))
+        let sel = CGFloat(max(0, indexOfSelectedItem))
+        let rowH = menu.size.height / CGFloat(max(1, menu.numberOfItems))
+        // 选中项下面还有几行，按默认方式弹出时要往按钮下方伸这么多
+        let below = menu.size.height - rowH * (sel + 1)
+        if r.minY - below >= screen.visibleFrame.minY { return super.mouseDown(with: event) }
+        menu.minimumWidth = r.width
+        let top = min(r.maxY + menu.size.height + 4, screen.visibleFrame.maxY)
+        menu.popUp(positioning: nil, at: NSPoint(x: r.minX, y: top), in: nil)
+    }
+}
+
 final class IconButton: NSButton {
     var isOn = false { didSet { updateLook() } }
     var tint: NSColor = NSColor(white: 0.92, alpha: 1) { didSet { updateLook() } }

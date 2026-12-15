@@ -481,7 +481,7 @@ final class OverlayView: NSView, NSTextFieldDelegate {
         var views: [NSView] = []
         if tool == .text {
             // 主题（样式按钮写上名字，见 StyleChip）：一键套用字体+样式+颜色+字号，选过的就是下次的默认
-            let theme = NSPopUpButton(frame: NSRect(x: 0, y: 0, width: 130, height: 26), pullsDown: false)
+            let theme = UpPopUpButton(frame: NSRect(x: 0, y: 0, width: 130, height: 26), pullsDown: false)
             theme.appearance = NSAppearance(named: .darkAqua)
             let current = TextTheme.matching(style: textStyle, font: textFont, color: colorIndex, size: textSizeIndex)
             theme.addItem(withTitle: L("自定义"))
@@ -516,7 +516,7 @@ final class OverlayView: NSView, NSTextFieldDelegate {
             }
             views.append(grid)
             views.append(separator())
-            let pop = NSPopUpButton(frame: NSRect(x: 0, y: 0, width: 120, height: 24), pullsDown: false)
+            let pop = UpPopUpButton(frame: NSRect(x: 0, y: 0, width: 120, height: 24), pullsDown: false)
             pop.controlSize = .small
             for (i, f) in Fonts.all.enumerated() {
                 pop.addItem(withTitle: f.name)
