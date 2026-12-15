@@ -227,6 +227,12 @@ struct TranslateHostView: View {
                 do {
                     // 语言包没下载时，这一步会弹出系统的下载提示
                     try await session.prepareTranslation()
+                    // 下载框里没点下载就关掉（Done / Esc）：语言包还是没有，这时再调翻译系统会又弹一次框、闪一下就失败，直接停下
+                    if let c = bridge.config, let src = c.source, let tgt = c.target,
+                       await LanguageAvailability().status(from: src, to: tgt) != .installed {
+                        await MainActor.run { bridge.onResult?(nil, NSError(domain: "100shot", code: 1, userInfo: [NSLocalizedDescriptionKey: L("语言包还没下载，点「重新翻译」再下载")])) }
+                        return
+                    }
                     // 一行一行译，保持原来的分行；空行原样留着
                     let reqs = lines.enumerated().compactMap { i, l in
                         l.trimmingCharacters(in: .whitespaces).isEmpty ? nil : TranslationSession.Request(sourceText: l, clientIdentifier: "\(i)")
