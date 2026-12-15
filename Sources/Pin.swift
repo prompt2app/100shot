@@ -62,7 +62,8 @@ final class PinWindow: NSPanel, NSWindowDelegate {
 
     override func keyDown(with event: NSEvent) {
         let cmd = event.modifierFlags.contains(.command)
-        if event.keyCode == 53 { close() }
+        // Esc、退格（51）、Delete（117）都关掉贴图
+        if [53, 51, 117].contains(event.keyCode) { close() }
         else if cmd, event.charactersIgnoringModifiers == "c" { copyImage() }
         else if cmd, event.charactersIgnoringModifiers == "s" { saveImage() }
         else if cmd, event.charactersIgnoringModifiers == "w" { close() }
