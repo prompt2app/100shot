@@ -1561,7 +1561,7 @@ final class OverlayView: NSView, NSTextFieldDelegate {
             if tool == .text {
                 (annotations.last { $0.tool == .text && $0.hitBox.contains(mouse) } != nil ? NSCursor.openHand : NSCursor.iBeam).set()
             } else {
-                NSCursor.crosshair.set()
+                (shapeAt(mouse) != nil ? NSCursor.openHand : NSCursor.crosshair).set()
             }
         } else {
             NSCursor.arrow.set()
@@ -1828,6 +1828,12 @@ final class OverlayView: NSView, NSTextFieldDelegate {
         }
     }
 
+    /// 鼠标下面可拖动的形状（最上面的那个）
+    private func shapeAt(_ p: NSPoint) -> Annotation? {
+        guard ![.pen, .mosaic, .eraser].contains(tool) else { return nil }
+        return annotations.last { [.rect, .ellipse, .diamond, .line, .arrow].contains($0.tool) && $0.hit(p, radius: 4) }
+    }
+
     private func beginAnnotation(at p: NSPoint, event: NSEvent) {
         redoStack.removeAll()
         if tool == .eraser {
@@ -1848,6 +1854,13 @@ final class OverlayView: NSView, NSTextFieldDelegate {
                 commitText()
                 showLive(hit)
             }
+            phase = .draggingAnno(hit, last: p)
+            return
+        }
+        // 点到已有的矩形/圆形/菱形/箭头/直线（边框或填充）：拖动它；画笔和马赛克照常下笔
+        if let hit = shapeAt(p) {
+            commitText()
+            showLive(hit)
             phase = .draggingAnno(hit, last: p)
             return
         }
