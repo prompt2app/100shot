@@ -244,6 +244,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 }
 
+// 系统自带的窗口（翻译下载语言包、权限提示等）跟着界面语言走；没在 Info.plist 声明语言时系统一律显示英文
+// 只清掉自己写过的，用户在「系统设置 → 语言与地区 → App」里单独设的不动
+if AppLanguage.preference == .system {
+    if UserDefaults.standard.bool(forKey: "appleLanguagesByApp") {
+        UserDefaults.standard.removeObject(forKey: "AppleLanguages")
+        UserDefaults.standard.removeObject(forKey: "appleLanguagesByApp")
+    }
+} else {
+    UserDefaults.standard.set([["zh": "zh-Hans", "en": "en", "ja": "ja"][AppLanguage.preference.rawValue] ?? "en"], forKey: "AppleLanguages")
+    UserDefaults.standard.set(true, forKey: "appleLanguagesByApp")
+}
 let app = NSApplication.shared
 let delegate = AppDelegate()
 app.delegate = delegate
