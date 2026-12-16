@@ -126,6 +126,7 @@ final class CaptureSession {
         PerfMonitor.context = "截图"
         PerfMonitor.log("打开截图界面：\(shots.count) 块屏幕 \(PerfMonitor.displaysDescription())")
         NSApp.activate(ignoringOtherApps: true)
+        PinWindow.setBelowCapture(true)
         NSApp.presentationOptions = [.hideDock, .hideMenuBar]
         PerfMonitor.log("藏菜单栏：\(NSApp.presentationOptions.contains(.hideMenuBar))")
         for w in windows { w.updateLevel(forMouse: mouse); w.orderFrontRegardless() }
@@ -158,6 +159,7 @@ final class CaptureSession {
         views.removeAll()
         NSApp.presentationOptions = []
         CaptureSession.current = nil
+        PinWindow.setBelowCapture(false)
     }
 }
 

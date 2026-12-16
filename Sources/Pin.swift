@@ -25,7 +25,7 @@ final class PinWindow: NSPanel, NSWindowDelegate {
         self.scale = scale
         baseSize = frame.size
         super.init(contentRect: frame, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
-        level = .floating
+        level = CaptureSession.current == nil ? PinWindow.topLevel : PinWindow.captureLevel
         hasShadow = true
         isOpaque = false
         backgroundColor = .clear
@@ -40,6 +40,14 @@ final class PinWindow: NSPanel, NSWindowDelegate {
     }
 
     override var canBecomeKey: Bool { true }
+
+    // 程序坞在 20 层，.floating（3）会被它挡住，所以放到程序坞上面（21），仍在菜单栏（24）下面。
+    // 截图遮罩也在 20 层，截图时先把贴图降回 .floating，不然活的贴图盖在遮罩上，挡住选区、点了会拖走贴图
+    static let topLevel = NSWindow.Level(rawValue: 21)
+    static let captureLevel = NSWindow.Level.floating
+    static func setBelowCapture(_ below: Bool) {
+        for w in open { w.level = below ? captureLevel : topLevel }
+    }
 
     func setZoom(_ z: CGFloat, around p: NSPoint) {
         let nz = min(max(z, 0.2), 5)
