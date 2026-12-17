@@ -18,15 +18,16 @@ enum Capturer {
         NSScreen.screens.first { displayID(of: $0) == id }
     }
 
-    /// 截取所有屏幕（不含本软件自己的窗口）
-    static func captureAll() async throws -> [ScreenShot] {
+    /// 截取所有屏幕（不含本软件自己的窗口，贴图除外：贴图是用户钉在屏幕上的内容，要拍进去）
+    static func captureAll(keeping pins: Set<Int> = []) async throws -> [ScreenShot] {
         let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
         let mine = content.applications.filter { $0.processID == getpid() }
+        let keep = content.windows.filter { pins.contains(Int($0.windowID)) }
         var shots: [ScreenShot] = []
         for screen in NSScreen.screens {
             let id = displayID(of: screen)
             guard let display = content.displays.first(where: { $0.displayID == id }) else { continue }
-            let filter = SCContentFilter(display: display, excludingApplications: mine, exceptingWindows: [])
+            let filter = SCContentFilter(display: display, excludingApplications: mine, exceptingWindows: keep)
             let cfg = SCStreamConfiguration()
             let scale = screen.backingScaleFactor
             cfg.width = Int(screen.frame.width * scale)
@@ -46,7 +47,8 @@ enum Capturer {
     }
 
     /// 屏幕上所有普通窗口的位置（Cocoa 全局坐标），从前到后排列
-    static func windowRects() -> [NSRect] {
+    /// pins：贴图的窗口号，虽然是本软件的窗口、层级也高，但也当普通窗口给鼠标选中
+    static func windowRects(pins: Set<Int> = []) -> [NSRect] {
         guard let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] else { return [] }
         let h0 = NSScreen.screens.first?.frame.maxY ?? 0
         let me = getpid()
@@ -54,8 +56,10 @@ enum Capturer {
         let appLayers = Int(CGWindowLevelForKey(.normalWindow))...Int(CGWindowLevelForKey(.modalPanelWindow))
         var out: [NSRect] = []
         for w in list {
-            guard let pid = w[kCGWindowOwnerPID as String] as? Int32, pid != me,
-                  let layer = w[kCGWindowLayer as String] as? Int, appLayers.contains(layer),
+            let isPin = (w[kCGWindowNumber as String] as? Int).map { pins.contains($0) } ?? false
+            guard let pid = w[kCGWindowOwnerPID as String] as? Int32,
+                  let layer = w[kCGWindowLayer as String] as? Int,
+                  isPin || (pid != me && appLayers.contains(layer)),
                   let alpha = w[kCGWindowAlpha as String] as? Double, alpha > 0.01,
                   let bd = w[kCGWindowBounds as String] as? NSDictionary,
                   let r = CGRect(dictionaryRepresentation: bd),

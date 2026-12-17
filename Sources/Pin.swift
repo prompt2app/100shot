@@ -3,6 +3,8 @@ import Cocoa
 /// 贴图：截图钉在屏幕最上层，可拖动、滚轮缩放、双击关闭
 final class PinWindow: NSPanel, NSWindowDelegate {
     private static var open: [PinWindow] = []
+    /// 屏幕上贴图的窗口号：截图时要把贴图拍进去，不能和本软件其他窗口一起排除
+    static var visibleWindowNumbers: Set<Int> { Set(open.filter { $0.isVisible }.map { $0.windowNumber }) }
     let image: CGImage
     let scale: CGFloat
     private let baseSize: NSSize

@@ -27,10 +27,11 @@ final class CaptureSession {
         let session = CaptureSession(intent: intent)
         session.board = board
         current = session
-        let winRects = Capturer.windowRects()
+        let pins = PinWindow.visibleWindowNumbers
+        let winRects = Capturer.windowRects(pins: pins)
         Task { @MainActor in
             do {
-                let shots = try await Capturer.captureAll()
+                let shots = try await Capturer.captureAll(keeping: pins)
                 session.present(shots: shots, windowRects: winRects, preselect: preselect)
             } catch {
                 current = nil
