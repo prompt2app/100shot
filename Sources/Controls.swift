@@ -52,7 +52,8 @@ final class IconButton: NSButton {
         super.init(frame: NSRect(x: 0, y: 0, width: size, height: size))
         let cfg = NSImage.SymbolConfiguration(pointSize: pointSize, weight: .regular)
         if let img = NSImage(systemSymbolName: symbol, accessibilityDescription: tip)?.withSymbolConfiguration(cfg) {
-            image = img
+            // textformat 在中文界面会被系统换成「格式」两个字，固定用英文样式「Aa」
+            image = symbol == "textformat" ? img.withLocale(Locale(identifier: "en")) : img
             imagePosition = .imageOnly
         } else {
             title = String(tip.prefix(1))
