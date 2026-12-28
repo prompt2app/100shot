@@ -20,9 +20,24 @@ final class HUDPanel: NSView {
     }
     required init?(coder: NSCoder) { fatalError() }
     // 吃掉点击，免得穿透到下面的截图区域
-    override func mouseDown(with event: NSEvent) {}
-    override func mouseDragged(with event: NSEvent) {}
-    override func mouseUp(with event: NSEvent) {}
+    // 按住空白处（或最左边的拖动柄）可以把工具条拖开
+    var onDrag: ((CGVector) -> Void)?
+    private var lastDrag: NSPoint?
+    override func mouseDown(with event: NSEvent) {
+        guard onDrag != nil else { return }
+        lastDrag = event.locationInWindow
+        NSCursor.closedHand.set()
+    }
+    override func mouseDragged(with event: NSEvent) {
+        guard let last = lastDrag else { return }
+        let p = event.locationInWindow
+        lastDrag = p
+        onDrag?(CGVector(dx: p.x - last.x, dy: p.y - last.y))
+    }
+    override func mouseUp(with event: NSEvent) {
+        if lastDrag != nil { NSCursor.openHand.set() }
+        lastDrag = nil
+    }
     override func rightMouseDown(with event: NSEvent) {}
     override func resetCursorRects() { addCursorRect(bounds, cursor: .arrow) }
 }
@@ -198,6 +213,23 @@ func separator(height: CGFloat = 20) -> NSView {
     line.layer?.backgroundColor = NSColor(white: 1, alpha: 0.18).cgColor
     v.addSubview(line)
     return v
+}
+
+/// 工具条最左边的拖动柄（六个小点），鼠标事件交给所在的 HUDPanel 处理
+final class DragGrip: NSView {
+    init(tip: String) {
+        super.init(frame: NSRect(x: 0, y: 0, width: 14, height: 28))
+        toolTip = tip
+    }
+    required init?(coder: NSCoder) { fatalError() }
+    override func draw(_ dirtyRect: NSRect) {
+        NSColor(white: 1, alpha: 0.45).setFill()
+        for col in 0..<2 {
+            for row in 0..<3 {
+                NSBezierPath(ovalIn: NSRect(x: 3.5 + CGFloat(col) * 5, y: bounds.midY - 6.25 + CGFloat(row) * 5, width: 2.5, height: 2.5)).fill()
+            }
+        }
+    }
 }
 
 /// 把一排控件横向排进面板，返回面板宽度

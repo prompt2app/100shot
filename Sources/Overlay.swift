@@ -256,7 +256,9 @@ final class OverlayView: NSView, NSTextFieldDelegate {
 
     private(set) var phase: Phase = .idle
     var isIdle: Bool { if case .idle = phase { return true }; return false }
-    private(set) var selection: NSRect?
+    private(set) var selection: NSRect? {
+        didSet { if selection != oldValue { barOrigin = nil; topBarOrigin = nil } }
+    }
     private var hoverRect: NSRect?
     private var mouse = NSPoint.zero
     private var passive = false
@@ -289,6 +291,10 @@ final class OverlayView: NSView, NSTextFieldDelegate {
     private let toolbar = HUDPanel(frame: .zero)
     private let optionsBar = HUDPanel(frame: .zero)
     private let topBar = HUDPanel(frame: .zero)
+    private let grip = DragGrip(tip: L("按住拖动工具条"))
+    /// 用户把工具条拖到了哪里；选区一变就作废，回到自动位置
+    private var barOrigin: NSPoint?
+    private var topBarOrigin: NSPoint?
     private var toolButtons: [Tool: IconButton] = [:]
     private weak var shapeButton: IconButton?
     /// 「形状」按钮当前是哪种（记住上次用的）
@@ -384,6 +390,8 @@ final class OverlayView: NSView, NSTextFieldDelegate {
             v.isHidden = true
             addSubview(v)
         }
+        for v in [toolbar, optionsBar] { v.onDrag = { [weak self] d in self?.dragBars(d) } }
+        topBar.onDrag = { [weak self] d in self?.dragTopBar(d) }
         addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseMoved, .activeAlways, .inVisibleRect, .mouseEnteredAndExited], owner: self))
         updateAux()
         refresh()
@@ -429,7 +437,7 @@ final class OverlayView: NSView, NSTextFieldDelegate {
             (.number, "1.circle", L("序号")),
             (.eraser, "eraser", L("橡皮擦：拖过去就擦掉")),
         ]
-        var views: [NSView] = []
+        var views: [NSView] = [grip]
         for (t, sym, tip) in tools {
             let b = t == shapeTool ? IconButton(image: ToolIcons.shapes, tip: tip, target: self, action: #selector(toolClicked(_:)))
                                    : IconButton(symbol: sym, tip: tip, target: self, action: #selector(toolClicked(_:)))
@@ -622,6 +630,28 @@ final class OverlayView: NSView, NSTextFieldDelegate {
         optionsBar.isHidden = false
     }
 
+    private func dragBars(_ d: CGVector) {
+        let o = toolbar.frame.origin
+        barOrigin = NSPoint(x: o.x + d.dx, y: o.y + d.dy)
+        layoutControls()
+        barOrigin = toolbar.frame.origin   // 顶到屏幕边就停住，往回拖马上能动
+    }
+
+    private func dragTopBar(_ d: CGVector) {
+        let o = topBar.frame.origin
+        topBarOrigin = NSPoint(x: o.x + d.dx, y: o.y + d.dy)
+        layoutControls()
+        topBarOrigin = topBar.frame.origin
+    }
+
+    /// 正在画的时候，压在选区上的工具条先隐去，松手再出来，免得挡住下面的内容
+    private func setBarsFaded(_ faded: Bool) {
+        for v in [toolbar, optionsBar, topBar] {
+            let hide = faded && !v.isHidden && (selection?.intersects(v.frame) ?? false)
+            v.alphaValue = hide ? 0 : 1
+        }
+    }
+
     private func layoutControls() {
         let show: Bool
         switch phase {
@@ -652,6 +682,11 @@ final class OverlayView: NSView, NSTextFieldDelegate {
                 y = s.minY + gap + ob
             }
         }
+        if let o = barOrigin {
+            x = max(4, min(o.x, bounds.width - tb.width - 4))
+            y = o.y
+            optionsBelow = y - ob >= 4   // 拖到最下面时选项条翻到上面
+        }
         y = min(max(y, 4 + (optionsBelow ? ob : 0)), ceiling - tb.height - (optionsBelow ? 0 : ob))
         toolbar.setFrameOrigin(NSPoint(x: x, y: y))
         if !optionsBar.isHidden {
@@ -671,6 +706,10 @@ final class OverlayView: NSView, NSTextFieldDelegate {
         if y + t.height > ceiling { y = inside }
         // 别和工具栏重叠
         if NSRect(origin: NSPoint(x: x, y: y), size: t).intersects(toolbar.frame) { y = inside }
+        if let o = topBarOrigin {
+            x = max(4, min(o.x, bounds.width - t.width - 4))
+            y = max(4, min(o.y, ceiling - t.height))
+        }
         topBar.setFrameOrigin(NSPoint(x: x, y: y))
     }
 
@@ -1551,6 +1590,10 @@ final class OverlayView: NSView, NSTextFieldDelegate {
         // 正在打字：光标交给输入框自己管（I 形），这边再 set 会和它来回抢，鼠标一动就卡
         if editField != nil { return }
         if passive { NSCursor.arrow.set(); return }
+        if case .selected = phase, let bar = [toolbar, optionsBar, topBar].first(where: { !$0.isHidden && $0.frame.contains(mouse) }) {
+            (bar === toolbar && grip.frame.contains(convert(mouse, to: toolbar)) ? NSCursor.openHand : NSCursor.arrow).set()
+            return
+        }
         guard let s = selection, case .selected = phase else { NSCursor.crosshair.set(); return }
         if tool == .none {
             if let h = handleAt(mouse) {
@@ -1650,6 +1693,10 @@ final class OverlayView: NSView, NSTextFieldDelegate {
             break
         }
         switch phase {
+        case .drawing, .draggingAnno, .erasing: setBarsFaded(true)
+        default: break
+        }
+        switch phase {
         case .drawing, .draggingAnno: break
         default: refresh()
         }
@@ -1715,6 +1762,7 @@ final class OverlayView: NSView, NSTextFieldDelegate {
     }
 
     override func mouseUp(with event: NSEvent) {
+        setBarsFaded(false)
         let p = convert(event.locationInWindow, from: nil)
         if case .erasing = phase {
             phase = .selected

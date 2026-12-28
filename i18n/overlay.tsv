@@ -75,3 +75,4 @@ AI 美化：说出需求，AI 帮你美化	AI Beautify: describe what you want	A
 把当前截图拆成可拖动的前景，使用所选 AI 接口补全背景（可能计费）	Split this screenshot into movable foreground pieces and fill in the background with the selected AI service (may incur charges)	このスクリーンショットをドラッグできる前景に分割し、選択した AI サービスで背景を補完します（料金が発生する場合があります）
 悬停高亮窗口 · 单击锁定 · 拖动框选 · Shift+点击多选 · C 复制颜色 · 双击⌥ 保存并打开 · Esc 退出	Hover to highlight a window · Click to lock · Drag to select · Shift-click for multiple · C copies color · Double-tap ⌥ to save and open · Esc to exit	ホバーでウインドウを強調 · クリックで固定 · ドラッグで範囲選択 · Shift+クリックで複数選択 · C で色をコピー · ⌥ ダブルタップで保存して開く · Esc で終了
 已复制颜色 %@（%@）	Copied color %@ (%@)	色 %@（%@）をコピーしました
+按住拖动工具条	Drag to move the toolbar	ドラッグしてツールバーを移動
