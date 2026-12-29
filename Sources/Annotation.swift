@@ -373,7 +373,12 @@ final class Annotation {
             // 填充色跟边框走，不会出现黄框配粉底这种打架的配色
             let fc = fill == 2 ? color : color.withAlphaComponent(color.alphaComponent * 0.22)
             ctx.saveGState()
-            ctx.addPath(shape)
+            if sketch {
+                var sk = Sketch(seed: seed)
+                ctx.addPath(sk.outline(self))
+            } else {
+                ctx.addPath(shape)
+            }
             ctx.setFillColor(fc.cgColor)
             ctx.fillPath()
             ctx.restoreGState()
@@ -708,17 +713,9 @@ struct Sketch {
         ctx.setLineWidth(w)
         let r = a.bounds
         switch a.tool {
-        case .rect, .diamond:
-            let rect = a.tool == .rect
-            let pts = rect ? [CGPoint(x: r.minX, y: r.maxY), CGPoint(x: r.maxX, y: r.maxY), CGPoint(x: r.maxX, y: r.minY), CGPoint(x: r.minX, y: r.minY)]
-                           : [CGPoint(x: r.midX, y: r.maxY), CGPoint(x: r.maxX, y: r.midY), CGPoint(x: r.midX, y: r.minY), CGPoint(x: r.minX, y: r.midY)]
-            let rad = rect ? Sketch.cornerRadius(r) : min(r.width, r.height) * 0.08
-            for _ in 0..<2 {   // 描两遍，每遍抖动不同
-                ctx.addPath(roundedPoly(pts, radius: rad, width: w))
-                ctx.strokePath()
-            }
-        case .ellipse:
-            ellipse(r, ctx)
+        case .rect, .diamond, .ellipse:
+            ctx.addPath(outline(a))
+            ctx.strokePath()
         case .line:
             line(a.start, a.end, ctx)
         case .arrow:
@@ -731,28 +728,38 @@ struct Sketch {
         }
     }
 
-    /// 手绘直线：描两笔，都往同一边弯、弯度不同，中间错开、两头靠拢。弯度有下限，不会碰巧画成直线
+    /// 形状的手绘轮廓。同一个 seed 算出来的完全一样，描边和填充都用它，填充才不会和边框错开露缝
+    mutating func outline(_ a: Annotation) -> CGPath {
+        lineWidth = a.width
+        let r = a.bounds
+        switch a.tool {
+        case .rect:
+            return roundedPoly([CGPoint(x: r.minX, y: r.maxY), CGPoint(x: r.maxX, y: r.maxY), CGPoint(x: r.maxX, y: r.minY), CGPoint(x: r.minX, y: r.minY)],
+                               radius: Sketch.cornerRadius(r), width: a.width)
+        case .diamond:
+            return roundedPoly([CGPoint(x: r.midX, y: r.maxY), CGPoint(x: r.maxX, y: r.midY), CGPoint(x: r.midX, y: r.minY), CGPoint(x: r.minX, y: r.midY)],
+                               radius: min(r.width, r.height) * 0.08, width: a.width)
+        default:
+            return ellipse(r)
+        }
+    }
+
+    /// 手绘直线：一笔画完，整体往一边弯，再带一点手抖的起伏。弯度有下限，不会碰巧画成直线
     mutating func line(_ p1: CGPoint, _ p2: CGPoint, _ ctx: CGContext) {
         let len = hypot(p2.x - p1.x, p2.y - p1.y)
         guard len > 0.5 else { return }
-        let w = lineWidth
         let nx = -(p2.y - p1.y) / len, ny = (p2.x - p1.x) / len
-        let side: CGFloat = rand() < 0.5 ? -1 : 1
-        let bow = side * min(len * 0.035, 14) * (0.75 + rand() * 0.25)
-        let gap = side * min(len * 0.03, 2.5 + w * 0.9)
-        let o = min(len * 0.012, 2)
-        for i in 0..<2 {
-            let b = i == 0 ? bow : bow - gap * (1 + rand() * 0.5)
-            // 最弯的地方偏前或偏后一点，不是规整的圆弧
-            let skew = off(0.25)
-            let a = CGPoint(x: p1.x + off(o), y: p1.y + off(o))
-            let z = CGPoint(x: p2.x + off(o * 0.5), y: p2.y + off(o * 0.5))
-            ctx.move(to: a)
-            ctx.addCurve(to: z,
-                         control1: CGPoint(x: a.x + (z.x - a.x) / 3 + nx * b * (1.33 + skew), y: a.y + (z.y - a.y) / 3 + ny * b * (1.33 + skew)),
-                         control2: CGPoint(x: a.x + (z.x - a.x) * 2 / 3 + nx * b * (1.33 - skew), y: a.y + (z.y - a.y) * 2 / 3 + ny * b * (1.33 - skew)))
-            ctx.strokePath()
+        let bow = (rand() < 0.5 ? -1 : 1) * min(len * 0.035, 14) * (0.75 + rand() * 0.25)
+        let wave = (rand() < 0.5 ? -1 : 1) * min(len * 0.008, 2.5) * (0.6 + rand() * 0.4)
+        let phase = rand() * .pi
+        let n = 12
+        let pts = (0...n).map { i -> CGPoint in
+            let t = CGFloat(i) / CGFloat(n)
+            let d = sin(t * .pi) * (bow + wave * sin(t * .pi * 3 + phase))   // 两头为 0，箭头尖正好落在终点
+            return CGPoint(x: p1.x + (p2.x - p1.x) * t + nx * d, y: p1.y + (p2.y - p1.y) * t + ny * d)
         }
+        ctx.addPath(Sketch.catmull(pts))
+        ctx.strokePath()
     }
 
     /// 圆角多边形，边上带一点弯曲，一笔连续画完
@@ -772,7 +779,7 @@ struct Sketch {
             let rr = min(radius, len / 2)
             let s0 = lerp(a, b, rr), e0 = lerp(b, a, rr)
             if i == 0 { p.move(to: s0) }
-            let bow = (rand() < 0.5 ? -1 : 1) * min(len * 0.015, 5) * (0.5 + rand() * 0.5)
+            let bow = (rand() < 0.5 ? -1 : 1) * min(len * 0.022, 7) * (0.6 + rand() * 0.4)
             let nx = -(b.y - a.y) / max(len, 0.001), ny = (b.x - a.x) / max(len, 0.001)
             p.addCurve(to: e0,
                        control1: CGPoint(x: s0.x + (e0.x - s0.x) / 3 + nx * bow, y: s0.y + (e0.y - s0.y) / 3 + ny * bow),
@@ -784,23 +791,20 @@ struct Sketch {
         return p
     }
 
-    /// 手绘椭圆：画两圈，每圈形状略有出入，首尾稍微交叠
-    mutating func ellipse(_ r: CGRect, _ ctx: CGContext) {
-        guard r.width > 1, r.height > 1 else { return }
+    /// 手绘椭圆：一笔画一圈，形状略有出入，首尾稍微交叠
+    mutating func ellipse(_ r: CGRect) -> CGPath {
+        guard r.width > 1, r.height > 1 else { return CGMutablePath() }
         let rx = r.width / 2, ry = r.height / 2
         let shake = min(min(rx, ry) * 0.035, 2 + lineWidth * 0.5)
         let n = 9
-        for _ in 0..<2 {
-            let start = rand() * .pi * 2
-            let total = CGFloat.pi * 2 + 0.1 + rand() * 0.15
-            var pts: [CGPoint] = []
-            for i in 0...n {
-                let t = start + total * CGFloat(i) / CGFloat(n), d = off(shake)
-                pts.append(CGPoint(x: r.midX + cos(t) * (rx + d), y: r.midY + sin(t) * (ry + d)))
-            }
-            ctx.addPath(Sketch.catmull(pts))
-            ctx.strokePath()
+        let start = rand() * .pi * 2
+        let total = CGFloat.pi * 2 + 0.1 + rand() * 0.15
+        var pts: [CGPoint] = []
+        for i in 0...n {
+            let t = start + total * CGFloat(i) / CGFloat(n), d = off(shake)
+            pts.append(CGPoint(x: r.midX + cos(t) * (rx + d), y: r.midY + sin(t) * (ry + d)))
         }
+        return Sketch.catmull(pts)
     }
 
     /// 平滑穿过所有点的曲线
