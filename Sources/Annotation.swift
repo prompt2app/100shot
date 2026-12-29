@@ -552,7 +552,8 @@ final class Annotation {
             let r = radius + width / 2
             return points.contains { hypot($0.x - p.x, $0.y - p.y) <= r }
         case .line, .arrow:
-            return Annotation.distance(p, start, end) <= radius + width
+            let bow = sketch ? min(hypot(end.x - start.x, end.y - start.y) * 0.035, 14) : 0   // 手绘线是弯的，多留一点
+            return Annotation.distance(p, start, end) <= radius + width + bow
         case .rect, .ellipse, .diamond:
             if fill > 0, let sp = shapePath(), sp.contains(p) { return true }
             guard let sp = shapePath() else { return false }
@@ -685,6 +686,7 @@ extension Array {
 
 struct Sketch {
     private var state: UInt64
+    private var lineWidth: CGFloat = 2   // 当前线宽，两笔错开的距离跟着它走
     init(seed: UInt64) { state = seed }
 
     /// 可复现的随机数 0..<1
@@ -702,17 +704,19 @@ struct Sketch {
 
     mutating func draw(_ a: Annotation, in ctx: CGContext) {
         let w = a.width
+        lineWidth = w
         ctx.setLineWidth(w)
         let r = a.bounds
         switch a.tool {
-        case .rect:
-            ctx.addPath(roundedPoly([CGPoint(x: r.minX, y: r.maxY), CGPoint(x: r.maxX, y: r.maxY), CGPoint(x: r.maxX, y: r.minY), CGPoint(x: r.minX, y: r.minY)],
-                                    radius: Sketch.cornerRadius(r)))
-            ctx.strokePath()
-        case .diamond:
-            ctx.addPath(roundedPoly([CGPoint(x: r.midX, y: r.maxY), CGPoint(x: r.maxX, y: r.midY), CGPoint(x: r.midX, y: r.minY), CGPoint(x: r.minX, y: r.midY)],
-                                    radius: min(r.width, r.height) * 0.08))
-            ctx.strokePath()
+        case .rect, .diamond:
+            let rect = a.tool == .rect
+            let pts = rect ? [CGPoint(x: r.minX, y: r.maxY), CGPoint(x: r.maxX, y: r.maxY), CGPoint(x: r.maxX, y: r.minY), CGPoint(x: r.minX, y: r.minY)]
+                           : [CGPoint(x: r.midX, y: r.maxY), CGPoint(x: r.maxX, y: r.midY), CGPoint(x: r.midX, y: r.minY), CGPoint(x: r.minX, y: r.midY)]
+            let rad = rect ? Sketch.cornerRadius(r) : min(r.width, r.height) * 0.08
+            for _ in 0..<2 {   // 描两遍，每遍抖动不同
+                ctx.addPath(roundedPoly(pts, radius: rad, width: w))
+                ctx.strokePath()
+            }
         case .ellipse:
             ellipse(r, ctx)
         case .line:
@@ -727,38 +731,48 @@ struct Sketch {
         }
     }
 
-    /// 一笔手绘直线：端点轻微偏移，中间略弯
+    /// 手绘直线：描两笔，都往同一边弯、弯度不同，中间错开、两头靠拢。弯度有下限，不会碰巧画成直线
     mutating func line(_ p1: CGPoint, _ p2: CGPoint, _ ctx: CGContext) {
         let len = hypot(p2.x - p1.x, p2.y - p1.y)
         guard len > 0.5 else { return }
-        let o = min(len * 0.008, 1.5)
-        let bow = off(min(len * 0.012, 4))
+        let w = lineWidth
         let nx = -(p2.y - p1.y) / len, ny = (p2.x - p1.x) / len
-        let a = CGPoint(x: p1.x + off(o), y: p1.y + off(o))
-        let z = CGPoint(x: p2.x + off(o), y: p2.y + off(o))
-        ctx.move(to: a)
-        ctx.addCurve(to: z,
-                     control1: CGPoint(x: a.x + (z.x - a.x) / 3 + nx * bow, y: a.y + (z.y - a.y) / 3 + ny * bow),
-                     control2: CGPoint(x: a.x + (z.x - a.x) * 2 / 3 + nx * bow * 0.7, y: a.y + (z.y - a.y) * 2 / 3 + ny * bow * 0.7))
-        ctx.strokePath()
+        let side: CGFloat = rand() < 0.5 ? -1 : 1
+        let bow = side * min(len * 0.035, 14) * (0.75 + rand() * 0.25)
+        let gap = side * min(len * 0.03, 2.5 + w * 0.9)
+        let o = min(len * 0.012, 2)
+        for i in 0..<2 {
+            let b = i == 0 ? bow : bow - gap * (1 + rand() * 0.5)
+            // 最弯的地方偏前或偏后一点，不是规整的圆弧
+            let skew = off(0.25)
+            let a = CGPoint(x: p1.x + off(o), y: p1.y + off(o))
+            let z = CGPoint(x: p2.x + off(o * 0.5), y: p2.y + off(o * 0.5))
+            ctx.move(to: a)
+            ctx.addCurve(to: z,
+                         control1: CGPoint(x: a.x + (z.x - a.x) / 3 + nx * b * (1.33 + skew), y: a.y + (z.y - a.y) / 3 + ny * b * (1.33 + skew)),
+                         control2: CGPoint(x: a.x + (z.x - a.x) * 2 / 3 + nx * b * (1.33 - skew), y: a.y + (z.y - a.y) * 2 / 3 + ny * b * (1.33 - skew)))
+            ctx.strokePath()
+        }
     }
 
     /// 圆角多边形，边上带一点弯曲，一笔连续画完
-    mutating func roundedPoly(_ c: [CGPoint], radius: CGFloat) -> CGPath {
+    mutating func roundedPoly(_ c: [CGPoint], radius: CGFloat, width: CGFloat) -> CGPath {
         let n = c.count
         let p = CGMutablePath()
         func lerp(_ a: CGPoint, _ b: CGPoint, _ d: CGFloat) -> CGPoint {
             let l = max(hypot(b.x - a.x, b.y - a.y), 0.001)
             return CGPoint(x: a.x + (b.x - a.x) * d / l, y: a.y + (b.y - a.y) * d / l)
         }
-        let j = c.map { CGPoint(x: $0.x + off(1.2), y: $0.y + off(1.2)) }
+        let size = c.map { hypot($0.x - c[0].x, $0.y - c[0].y) }.max() ?? 0
+        let shake = min(size * 0.02, 2 + width * 0.5)   // 小图形抖得少，免得变形
+        let j = c.map { CGPoint(x: $0.x + off(shake), y: $0.y + off(shake)) }
         for i in 0..<n {
             let a = j[i], b = j[(i + 1) % n], nxt = j[(i + 2) % n]
             let len = hypot(b.x - a.x, b.y - a.y)
             let rr = min(radius, len / 2)
             let s0 = lerp(a, b, rr), e0 = lerp(b, a, rr)
             if i == 0 { p.move(to: s0) }
-            let bow = off(min(len * 0.01, 3))
+            let bow = (rand() < 0.5 ? -1 : 1) * min(len * 0.015, 5) * (0.5 + rand() * 0.5)
             let nx = -(b.y - a.y) / max(len, 0.001), ny = (b.x - a.x) / max(len, 0.001)
             p.addCurve(to: e0,
                        control1: CGPoint(x: s0.x + (e0.x - s0.x) / 3 + nx * bow, y: s0.y + (e0.y - s0.y) / 3 + ny * bow),
@@ -770,21 +784,23 @@ struct Sketch {
         return p
     }
 
-    /// 手绘椭圆：一笔，首尾稍微交叠
+    /// 手绘椭圆：画两圈，每圈形状略有出入，首尾稍微交叠
     mutating func ellipse(_ r: CGRect, _ ctx: CGContext) {
         guard r.width > 1, r.height > 1 else { return }
         let rx = r.width / 2, ry = r.height / 2
-        let n = max(12, min(24, Int((rx + ry) / 12)))
-        let start = rand() * .pi * 2
-        let total = CGFloat.pi * 2 + 0.08 + rand() * 0.1
-        var pts: [CGPoint] = []
-        for i in 0...n {
-            let t = start + total * CGFloat(i) / CGFloat(n)
-            let k = 1 + off(0.004)
-            pts.append(CGPoint(x: r.midX + cos(t) * rx * k, y: r.midY + sin(t) * ry * k))
+        let shake = min(min(rx, ry) * 0.035, 2 + lineWidth * 0.5)
+        let n = 9
+        for _ in 0..<2 {
+            let start = rand() * .pi * 2
+            let total = CGFloat.pi * 2 + 0.1 + rand() * 0.15
+            var pts: [CGPoint] = []
+            for i in 0...n {
+                let t = start + total * CGFloat(i) / CGFloat(n), d = off(shake)
+                pts.append(CGPoint(x: r.midX + cos(t) * (rx + d), y: r.midY + sin(t) * (ry + d)))
+            }
+            ctx.addPath(Sketch.catmull(pts))
+            ctx.strokePath()
         }
-        ctx.addPath(Sketch.catmull(pts))
-        ctx.strokePath()
     }
 
     /// 平滑穿过所有点的曲线
