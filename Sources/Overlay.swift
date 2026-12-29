@@ -554,12 +554,20 @@ final class OverlayView: NSView, NSTextFieldDelegate {
                 return
             }
             if tool == .arrow {
-                let seg = NSSegmentedControl(labels: ArrowHead.allCases.map(\.name), trackingMode: .selectOne, target: self, action: #selector(arrowHeadChanged(_:)))
-                seg.controlSize = .small
-                seg.selectedSegment = Prefs.arrowHead
-                seg.appearance = NSAppearance(named: .darkAqua)
-                seg.sizeToFit()
-                views += [seg, separator()]
+                // 按钮上只画当前样式，名字在下拉里，省地方
+                let pop = UpPopUpButton(frame: NSRect(x: 0, y: 0, width: 62, height: 24), pullsDown: false)
+                pop.appearance = NSAppearance(named: .darkAqua)
+                pop.controlSize = .small
+                for h in ArrowHead.allCases {
+                    pop.addItem(withTitle: h.name)
+                    pop.lastItem?.image = h.icon
+                }
+                pop.imagePosition = .imageOnly
+                pop.selectItem(at: ArrowHead(rawValue: Prefs.arrowHead)?.rawValue ?? 0)
+                pop.toolTip = L("箭头样式")
+                pop.target = self
+                pop.action = #selector(arrowHeadChanged(_:))
+                views += [pop, separator()]
             }
             if [.rect, .ellipse, .diamond].contains(tool) {
                 let shapes: [Tool] = [.rect, .ellipse, .diamond]
@@ -580,21 +588,6 @@ final class OverlayView: NSView, NSTextFieldDelegate {
                 fillSeg.sizeToFit()
                 views.append(fillSeg)
                 views.append(separator())
-            }
-            if tool.sketchable {
-                let op = NSSlider(value: Prefs.opacity * 100, minValue: 10, maxValue: 100, target: self, action: #selector(opacityChanged(_:)))
-                op.controlSize = .small
-                op.frame.size = NSSize(width: 70, height: 18)
-                op.toolTip = L("透明度")
-                views += [hudLabel(AppLanguage.current == .zh ? "透明" : L("透明度")), op, separator()]
-            }
-            if tool.sketchable {
-                let b = NSButton(checkboxWithTitle: L("手绘"), target: self, action: #selector(sketchChanged(_:)))
-                b.state = Prefs.sketch ? .on : .off
-                b.attributedTitle = NSAttributedString(string: L("手绘"), attributes: [.foregroundColor: NSColor(white: 0.92, alpha: 1), .font: NSFont.systemFont(ofSize: 12)])
-                b.toolTip = L("手绘风格：线条像手画的（类似 Excalidraw）")
-                b.sizeToFit()
-                views += [b, separator()]
             }
             if tool == .number {
                 let seg = NSSegmentedControl(labels: NumberStyle.allCases.map(\.name), trackingMode: .selectOne, target: self, action: #selector(numberStyleChanged(_:)))
@@ -625,6 +618,12 @@ final class OverlayView: NSView, NSTextFieldDelegate {
                 dot.isOn = i == colorIndex
                 views.append(dot)
             }
+        }
+        if tool.sketchable {
+            // 透明度、手绘不常改，收进一个按钮；改过就变蓝，提醒现在不是默认效果
+            let b = IconButton(symbol: "slider.horizontal.3", tip: L("透明度、手绘"), size: 26, pointSize: 13, target: self, action: #selector(lineOptions(_:)))
+            if Prefs.sketch || Prefs.opacity < 0.99 { b.tint = NSColor(srgbRed: 0.35, green: 0.66, blue: 1, alpha: 1) }
+            views += [separator(), b]
         }
         layoutRow(views, in: optionsBar, height: tool == .text ? 52 : 36, padding: 8, spacing: 4)
         optionsBar.isHidden = false
@@ -739,6 +738,11 @@ final class OverlayView: NSView, NSTextFieldDelegate {
     #if DEBUG_HOOKS
     /// 测试用：切到文字工具
     func testPickText() { if let b = toolButtons[.text] { toolClicked(b) } }
+    func testPick(_ t: Tool) { if let b = toolButtons[t] { toolClicked(b) } }
+    func testOpenOptions(_ popup: Bool) {
+        if popup { (optionsBar.subviews.first { $0 is NSPopUpButton } as? NSButton)?.performClick(nil) }
+        else { (optionsBar.subviews.last as? IconButton)?.performClick(nil) }
+    }
     #endif
 
     @objc private func shapeChanged(_ seg: NSSegmentedControl) {
@@ -801,8 +805,8 @@ final class OverlayView: NSView, NSTextFieldDelegate {
         window?.makeFirstResponder(self)
     }
 
-    @objc private func arrowHeadChanged(_ s: NSSegmentedControl) {
-        Prefs.arrowHead = s.selectedSegment
+    @objc private func arrowHeadChanged(_ p: NSPopUpButton) {
+        Prefs.arrowHead = p.indexOfSelectedItem
         window?.makeFirstResponder(self)
     }
 
@@ -812,13 +816,27 @@ final class OverlayView: NSView, NSTextFieldDelegate {
         window?.makeFirstResponder(self)
     }
 
-    @objc private func opacityChanged(_ s: NSSlider) {
-        Prefs.opacity = s.doubleValue / 100
+    @objc private func lineOptions(_ b: IconButton) {
+        let m = NSMenu()
+        m.autoenablesItems = false
+        let op = NSMenuItem()
+        op.view = OpacityMenuView(value: Prefs.opacity) { Prefs.opacity = $0 }
+        m.addItem(op)
+        m.addItem(.separator())
+        let sk = NSMenuItem(title: L("手绘"), action: #selector(toggleSketch), keyEquivalent: "")
+        sk.target = self
+        sk.state = Prefs.sketch ? .on : .off
+        sk.toolTip = L("手绘风格：线条像手画的（类似 Excalidraw）")
+        m.addItem(sk)
+        m.appearance = NSAppearance(named: .darkAqua)
+        m.popUp(positioning: nil, at: NSPoint(x: 0, y: b.bounds.height + 4), in: b)
+        rebuildOptionsBar()   // 菜单关掉后按新设置更新按钮颜色
+        window?.makeFirstResponder(self)
     }
 
-    @objc private func sketchChanged(_ b: NSButton) {
-        Prefs.sketch = b.state == .on
-        window?.makeFirstResponder(self)
+    @objc private func toggleSketch() {
+        Prefs.sketch.toggle()
+        rebuildOptionsBar()
     }
 
     @objc private func sizeClicked(_ b: SizeDot) {

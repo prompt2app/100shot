@@ -215,6 +215,39 @@ func separator(height: CGFloat = 20) -> NSView {
     return v
 }
 
+/// 菜单里的透明度滑杆：左边名字，右边百分比
+final class OpacityMenuView: NSView {
+    private let onChange: (Double) -> Void
+    private let slider: NSSlider
+    private let percent = NSTextField(labelWithString: "")
+    init(value: Double, onChange: @escaping (Double) -> Void) {
+        self.onChange = onChange
+        slider = NSSlider(value: value * 100, minValue: 10, maxValue: 100, target: nil, action: nil)
+        super.init(frame: .zero)
+        let name = NSTextField(labelWithString: L("透明度"))
+        name.font = .menuFont(ofSize: 0)
+        name.sizeToFit()
+        percent.font = .monospacedDigitSystemFont(ofSize: 12, weight: .regular)
+        percent.textColor = .secondaryLabelColor
+        percent.alignment = .right
+        slider.controlSize = .small
+        slider.target = self
+        slider.action = #selector(changed)
+        let h: CGFloat = 30
+        name.frame.origin = NSPoint(x: 14, y: (h - name.frame.height) / 2)
+        slider.frame = NSRect(x: name.frame.maxX + 10, y: (h - 18) / 2, width: 110, height: 18)
+        percent.frame = NSRect(x: slider.frame.maxX + 4, y: (h - 16) / 2, width: 42, height: 16)
+        setFrameSize(NSSize(width: percent.frame.maxX + 14, height: h))
+        [name, slider, percent].forEach(addSubview)
+        percent.stringValue = "\(Int((value * 100).rounded()))%"
+    }
+    required init?(coder: NSCoder) { fatalError() }
+    @objc private func changed() {
+        percent.stringValue = "\(Int(slider.doubleValue.rounded()))%"
+        onChange(slider.doubleValue / 100)
+    }
+}
+
 /// 工具条最左边的拖动柄（六个小点），鼠标事件交给所在的 HUDPanel 处理
 final class DragGrip: NSView {
     init(tip: String) {

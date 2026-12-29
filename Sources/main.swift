@@ -15,6 +15,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         DistributedNotificationCenter.default().addObserver(forName: .init("com.prompt2app.100shot.test-type"), object: nil, queue: .main) { n in
             AppDelegate.testTyping(rounds: Int(n.object as? String ?? "") ?? 15)
         }
+        // 看选项条效果：object = "工具编号,打开哪个菜单(0 不开 1 下拉 2 调节)"，3.5 秒后自动退出
+        DistributedNotificationCenter.default().addObserver(forName: .init("com.prompt2app.100shot.test-options"), object: nil, queue: .main) { n in
+            let v = (n.object as? String ?? "").split(separator: ",").compactMap { Int($0) }
+            guard v.count == 2, let t = Tool(rawValue: v[0]) else { return }
+            CaptureSession.start(preselect: .rect(NSRect(x: 300, y: 250, width: 900, height: 500)))
+            // 菜单打开时主队列不走，用定时器才能按时退出
+            func after(_ sec: Double, _ f: @escaping () -> Void) { RunLoop.main.add(Timer(timeInterval: sec, repeats: false) { _ in f() }, forMode: .common) }
+            after(1) { CaptureSession.current?.views.first?.testPick(t) }
+            if v[1] > 0 { after(1.3) { CaptureSession.current?.views.first?.testOpenOptions(v[1] == 1) } }
+            after(3.5) { NSApp.mainMenu?.cancelTracking(); CaptureSession.current?.end() }
+        }
         #endif
         PerfMonitor.start()
         Fonts.registerBundled()

@@ -624,6 +624,19 @@ enum NumberStyle: Int, CaseIterable {
 enum ArrowHead: Int, CaseIterable {
     case solid = 0, open, triangle, dot, double, none
     var name: String { [L("粗箭头"), L("开口"), L("三角"), L("圆点"), L("双向"), L("直线")][rawValue] }
+    /// 下拉里的小图标，直接用真正的画法画，和画出来的样子一致
+    var icon: NSImage {
+        let img = NSImage(size: NSSize(width: 28, height: 14), flipped: false) { r in
+            guard let ctx = NSGraphicsContext.current?.cgContext else { return false }
+            let a = Annotation(tool: .arrow, color: .black, width: 1.6)
+            a.arrowHead = self
+            a.points = [CGPoint(x: 2, y: r.midY), CGPoint(x: self == .dot ? 22 : 26, y: r.midY)]
+            a.draw(in: ctx, mosaic: nil, mosaicRect: .zero)
+            return true
+        }
+        img.isTemplate = true
+        return img
+    }
 }
 
 enum ArrowHeads {

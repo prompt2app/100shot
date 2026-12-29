@@ -47,7 +47,8 @@ AI 美化：说出需求，AI 帮你美化	AI Beautify: describe what you want	A
 跟边框同色、调淡	Border color, lightened	枠と同じ色を薄く
 跟边框同色	Same as border	枠と同じ色
 透明度	Opacity	不透明度
-透明	Opacity	不透明度
+透明度、手绘	Opacity and Sketch	不透明度・手描き
+箭头样式	Arrow Style	矢印のスタイル
 手绘	Sketch	手描き
 手绘风格：线条像手画的（类似 Excalidraw）	Sketch style: lines look hand-drawn (like Excalidraw)	手描き風：線が手書きのようになります（Excalidraw 風）
 带文字	With Text	テキスト付き
